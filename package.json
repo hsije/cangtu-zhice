@@ -1,0 +1,15 @@
+{
+  "name": "cangtu-zhice",
+  "version": "1.0.0",
+  "private": true,
+  "description": "仓图智策 · 即时零售前置仓选址与调度 Agent（前端单文件 + 零依赖 Node 代理服务）",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node server.mjs",
+    "check:secrets": "node scripts/check-secrets.mjs"
+  }
+}

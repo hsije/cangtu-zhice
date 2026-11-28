@@ -1,0 +1,10 @@
+# 密钥：永不入库、永不随镜像文件层以外的产物外发
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+node_modules/
+.DS_Store
+*.log

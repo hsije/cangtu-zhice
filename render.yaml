@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: cangtu-zhice
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /api/health
+    envVars:
+      - key: AMAP_JS_KEY
+        sync: false          # 在 Render 控制台填，不写进仓库
+      - key: AMAP_SECURITY_CODE
+        sync: false
+      - key: AMAP_WEB_KEY
+        sync: false
+      - key: RATE_MAX
+        value: "150"

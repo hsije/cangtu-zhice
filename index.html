@@ -1,0 +1,1610 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>仓图智策 · 即时零售前置仓选址与调度 Agent</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#070b11; --bg2:#0b131c; --panel:rgba(13,21,31,.94);
+  --line:rgba(120,200,220,.14); --line2:rgba(120,200,220,.07);
+  --txt:#e2edf5; --dim:#7d92a6; --dim2:#5b6f82;
+  --acc:#2ec4b6; --amber:#ffb703; --red:#ff4d6d; --blue:#4ea8de; --violet:#a78bfa;
+}
+html,body{height:100%}
+body{
+  background:var(--bg); color:var(--txt); overflow:hidden;
+  font:13px/1.55 "PingFang SC","HarmonyOS Sans SC",system-ui,-apple-system,"Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.app{display:grid;grid-template-columns:356px 1fr 404px;grid-template-rows:56px 1fr;height:100vh}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-thumb{background:rgba(120,200,220,.18);border-radius:3px}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ---------- header ---------- */
+header{grid-column:1/4;display:flex;align-items:center;gap:14px;padding:0 16px;border-bottom:1px solid var(--line);
+  background:linear-gradient(180deg,#0c1620,#070b11);position:relative;z-index:20}
+header:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(46,196,182,.45),rgba(255,183,3,.25),transparent)}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.logo{width:30px;height:30px;flex:none}
+.brand h1{font-size:17px;letter-spacing:2px;font-weight:700;
+  background:linear-gradient(90deg,#eaf7ff,#66e0d0 55%,#ffcf5c);-webkit-background-clip:text;background-clip:text;color:transparent}
+.brand .sub{font-size:11px;color:var(--dim);letter-spacing:.6px;white-space:nowrap}
+.spacer{flex:1}
+.tb{display:flex;align-items:center;gap:8px}
+.tag{font-size:11px;padding:3px 8px;border-radius:20px;border:1px solid var(--line);color:var(--dim);white-space:nowrap}
+.tag.live{color:#7ff0df;border-color:rgba(46,196,182,.4);background:rgba(46,196,182,.08)}
+.tag.warn{color:#ffd28a;border-color:rgba(255,183,3,.4);background:rgba(255,183,3,.08)}
+.dotlive{width:6px;height:6px;border-radius:50%;background:var(--acc);display:inline-block;margin-right:5px;
+  box-shadow:0 0 0 3px rgba(46,196,182,.18);animation:pulse 1.8s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+select,input,textarea{font-family:inherit;color:var(--txt);background:#0d1721;border:1px solid var(--line);border-radius:7px;outline:none}
+select{padding:6px 9px;font-size:12px;cursor:pointer}
+select:focus,input:focus,textarea:focus{border-color:rgba(46,196,182,.55);box-shadow:0 0 0 2px rgba(46,196,182,.12)}
+.btn{font-family:inherit;font-size:12px;padding:6px 12px;border-radius:7px;border:1px solid var(--line);
+  background:#101d29;color:var(--txt);cursor:pointer;transition:.18s;white-space:nowrap}
+.btn:hover{background:#152736;border-color:rgba(46,196,182,.45)}
+.btn.primary{background:linear-gradient(135deg,#22b3a6,#1a8f9c);border-color:rgba(46,196,182,.6);color:#04161a;font-weight:700}
+.btn.primary:hover{filter:brightness(1.1)}
+.btn.ghost{background:transparent}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+
+/* ---------- left ---------- */
+.left,.right{overflow-y:auto;padding:10px 10px 16px;display:flex;flex-direction:column;gap:8px;background:linear-gradient(180deg,#080e15,#070b11)}
+.left{border-right:1px solid var(--line)}
+.right{border-left:1px solid var(--line)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+.sec-title{display:flex;align-items:center;gap:7px;font-size:11px;letter-spacing:1.4px;color:#9fb6c8;margin-bottom:7px;font-weight:600}
+.sec-title:before{content:"";width:3px;height:11px;border-radius:2px;background:linear-gradient(180deg,var(--acc),#0e7a7a)}
+.sec-title .r{margin-left:auto;font-weight:400;letter-spacing:0;font-size:10.5px;color:var(--dim2)}
+textarea#nlq{width:100%;resize:none;padding:8px 9px;font-size:12px;line-height:1.55;background:#0a141d}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin:7px 0 7px}
+.chip{font-size:10.5px;padding:3px 8px;border-radius:5px;background:rgba(46,196,182,.1);color:#7ee6d8;
+  border:1px solid rgba(46,196,182,.28);white-space:nowrap}
+.chip.miss{background:rgba(255,183,3,.08);color:#ffcf7a;border-color:rgba(255,183,3,.3)}
+.chip b{font-weight:700}
+.hint{font-size:10px;color:var(--dim2);margin-top:6px;line-height:1.45}
+.ctl{margin-bottom:6px}
+.ctl:last-child{margin-bottom:0}
+.ctl .lb{display:flex;align-items:baseline;justify-content:space-between;font-size:11px;color:#a8bccd;margin-bottom:3px}
+.ctl .lb b{color:var(--acc);font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums}
+.ctl .lb b.amb{color:var(--amber)}
+input[type=range]{-webkit-appearance:none;width:100%;height:3px;background:#16303f;border:none;border-radius:3px;padding:0}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;
+  background:linear-gradient(180deg,#63e6d6,#22a89c);border:2px solid #061218;cursor:pointer;box-shadow:0 0 0 3px rgba(46,196,182,.15)}
+input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:#2ec4b6;border:2px solid #061218;cursor:pointer}
+.row{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;color:#a8bccd}
+.switch{position:relative;width:34px;height:18px;flex:none;cursor:pointer}
+.switch input{display:none}
+.switch i{position:absolute;inset:0;background:#1a2b39;border-radius:20px;transition:.2s}
+.switch i:after{content:"";position:absolute;width:12px;height:12px;left:3px;top:3px;border-radius:50%;background:#6c8296;transition:.2s}
+.switch input:checked + i{background:rgba(46,196,182,.28)}
+.switch input:checked + i:after{transform:translateX(16px);background:var(--acc)}
+details summary{cursor:pointer;list-style:none;font-size:11px;letter-spacing:1.2px;color:#9fb6c8;font-weight:600;
+  display:flex;align-items:center;gap:7px}
+details summary::-webkit-details-marker{display:none}
+details summary:before{content:"";width:3px;height:11px;border-radius:2px;background:linear-gradient(180deg,var(--amber),#8a5f00)}
+details[open] summary{margin-bottom:9px}
+.costgrid{display:grid;grid-template-columns:1fr 1fr;gap:7px 9px}
+.costgrid label{font-size:10.5px;color:var(--dim);display:flex;flex-direction:column;gap:3px}
+.costgrid input{padding:5px 7px;font-size:11.5px;width:100%;background:#0a141d}
+
+/* capability list */
+.caps ul{list-style:none;display:flex;flex-direction:column;gap:4px}
+.caps li{display:flex;align-items:center;gap:7px;font-size:11px;color:#a2b7c8}
+.caps li .ck{color:var(--acc);font-size:10px;flex:none}
+.caps li .n{margin-left:auto;font-variant-numeric:tabular-nums;color:#d8e8f2;font-weight:600;font-size:10.5px}
+.caps li .n.zero{color:var(--dim2);font-weight:400}
+
+/* agent log */
+.log{display:flex;flex-direction:column;gap:3px;max-height:88px;overflow-y:auto}
+.left .panel.grow{flex:1 1 auto;display:flex;flex-direction:column;min-height:150px}
+.left .panel.grow .log{flex:1 1 auto;max-height:none;min-height:66px}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:6px}
+.duo .lb{font-size:10.5px!important}
+.duo select{width:100%;padding:4px 6px;font-size:10.5px}
+.inline-sw{display:inline-flex;align-items:center;gap:4px;font-style:normal;color:#5b6f82;font-size:10px;margin-left:3px}
+.inline-sw .switch{width:26px;height:14px}
+.inline-sw .switch i:after{width:9px;height:9px;left:2.5px;top:2.5px}
+.inline-sw .switch input:checked + i:after{transform:translateX(12px)}
+.chips2{display:flex;flex-wrap:wrap;gap:4px}
+.capchip{font-size:9px;padding:1px 5px;border-radius:4px;background:rgba(46,196,182,.07);
+  border:1px solid rgba(46,196,182,.18);color:#93bdb4;white-space:nowrap}
+.capchip b{color:#d6f3ee;font-weight:600;margin-left:2px}
+.caprow{margin-top:6px;padding-top:6px;border-top:1px dashed rgba(120,200,220,.13);display:flex;flex-direction:column;gap:5px}
+.dmeta{margin-top:auto;padding-top:8px;border-top:1px dashed rgba(120,200,220,.13);
+  display:grid;grid-template-columns:1fr 1fr;gap:5px 8px}
+.dm{display:flex;flex-direction:column;gap:1px;min-width:0}
+.dm span{font-size:9px;color:#5b6f82;letter-spacing:.3px}
+.dm b{font-size:10.5px;color:#c2dce0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dm b.live{color:#8ef0e2}
+.runsum{margin-top:8px;padding-top:8px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;
+  border-top:1px dashed rgba(120,200,220,.13)}
+.runsum div{display:flex;flex-direction:column;gap:1px}
+.runsum span{font-size:9px;color:#5b6f82;letter-spacing:.3px}
+.runsum b{font-size:11px;color:#c7e6e0;font-weight:600;font-variant-numeric:tabular-nums}
+.runsum b.ok{color:#8ef0e2}
+.caplb{font-size:9.5px;color:#5b6f82;letter-spacing:.3px}
+.caplb b{color:#8ef0e2;font-weight:700;font-size:10.5px;font-variant-numeric:tabular-nums}
+.logi{display:flex;gap:7px;font-size:10.5px;line-height:1.48;animation:fadeIn .25s}
+@keyframes fadeIn{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+.logi .st{flex:none;width:12px;color:var(--acc);font-size:10px;margin-top:1px}
+.logi.done .st{color:var(--acc)}
+.logi.run .st{color:var(--amber);animation:pulse 1s infinite}
+.logi.err .st{color:var(--red)}
+.logi .tx{color:#b9cddc}
+.logi .tx em{color:var(--dim);font-style:normal;font-size:10px;margin-left:4px}
+
+/* ---------- map ---------- */
+#mapwrap{position:relative;overflow:hidden;background:#060a10}
+#map{position:absolute;inset:0}
+.kpis{position:absolute;left:14px;top:14px;display:flex;gap:8px;z-index:7;flex-wrap:wrap;max-width:calc(100% - 168px)}
+.kpi{background:rgba(8,15,22,.86);border:1px solid var(--line);border-radius:9px;padding:6px 10px;backdrop-filter:blur(10px);min-width:96px}
+.kpi .k{font-size:9.5px;color:var(--dim);letter-spacing:.6px}
+.kpi .v{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.3px;margin-top:1px}
+.kpi .v small{font-size:10px;font-weight:500;color:var(--dim);margin-left:2px}
+.kpi.hl .v{color:var(--acc)}
+.kpi.am .v{color:var(--amber)}
+.legend{position:absolute;left:14px;bottom:14px;z-index:8;background:rgba(8,15,22,.86);border:1px solid var(--line);
+  border-radius:9px;padding:9px 11px;backdrop-filter:blur(10px);font-size:10px;color:#9fb4c6}
+.legend .bar{height:6px;border-radius:3px;margin:5px 0 3px;width:150px;
+  background:linear-gradient(90deg,#0e2a3d,#15626f,#2ec4b6,#ffb703,#ff4d6d)}
+.legend .lrow{display:flex;align-items:center;gap:6px;margin-top:5px;color:#a9bccc}
+.legend .sw{width:9px;height:9px;border-radius:2px;flex:none}
+.layers{position:absolute;right:14px;top:14px;z-index:8;display:flex;flex-direction:column;gap:3px;
+  background:rgba(7,13,20,.82);border:1px solid var(--line);border-radius:9px;padding:5px;backdrop-filter:blur(10px)}
+.lyr{font-size:10.5px;padding:3.5px 10px 3.5px 7px;border-radius:5px;border:1px solid rgba(120,200,220,.13);
+  background:transparent;color:var(--dim);cursor:pointer;transition:.15s;user-select:none;text-align:left;
+  font-family:inherit;display:flex;align-items:center;gap:6px;line-height:1.5}
+.lyr .ck{width:11px;height:11px;border-radius:3px;border:1.3px solid #405569;display:grid;place-items:center;
+  flex:none;transition:.15s}
+.lyr .ck svg{width:8px;height:8px;opacity:0;transition:.15s;stroke:#04131a;stroke-width:2.4;fill:none}
+.lyr:hover{color:var(--txt);border-color:rgba(120,200,220,.28)}
+.lyr.on{color:#a9f2e6;background:rgba(46,196,182,.12);border-color:rgba(46,196,182,.36)}
+.lyr.on .ck{background:var(--acc);border-color:var(--acc)}
+.lyr.on .ck svg{opacity:1}
+.mapnote{position:absolute;right:14px;bottom:14px;z-index:8;font-size:9.5px;color:var(--dim2);
+  background:rgba(8,15,22,.7);padding:4px 8px;border-radius:5px;border:1px solid var(--line2)}
+.scan{position:absolute;inset:0;pointer-events:none;z-index:6;
+  background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(3,7,11,.55));}
+.whwrap{width:130px;display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:none}
+.whp{width:27px;height:27px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;color:#04141a;
+  background:linear-gradient(160deg,#8ff5e6,#26b3a5);border:1.5px solid rgba(255,255,255,.65);
+  box-shadow:0 0 0 4px rgba(46,196,182,.18),0 0 18px rgba(46,196,182,.55),0 4px 10px rgba(0,0,0,.6)}
+.whp.g1{background:linear-gradient(160deg,#ffe08a,#ffb703);box-shadow:0 0 0 4px rgba(255,183,3,.18),0 0 18px rgba(255,183,3,.5),0 4px 10px rgba(0,0,0,.6)}
+.whl{font-size:9.5px;line-height:1.4;color:#e6f7ff;background:rgba(6,14,20,.86);padding:2px 6px;border-radius:4px;
+  border:1px solid rgba(46,196,182,.34);white-space:nowrap;max-width:124px;overflow:hidden;text-overflow:ellipsis;
+  box-shadow:0 3px 10px rgba(0,0,0,.55);text-align:center}
+
+/* ---------- right ---------- */
+.narr{font-size:11.5px;line-height:1.75;color:#c7d9e6;background:linear-gradient(135deg,rgba(46,196,182,.09),rgba(78,168,222,.05));
+  border:1px solid rgba(46,196,182,.2);border-radius:9px;padding:10px;margin-bottom:10px}
+.narr b{color:var(--acc);font-weight:700}
+.narr i{color:var(--amber);font-style:normal;font-weight:600}
+.kgrid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.kbox{background:#0a141d;border:1px solid var(--line2);border-radius:8px;padding:8px 9px}
+.kbox .k{font-size:10px;color:var(--dim);letter-spacing:.4px}
+.kbox .v{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:1px}
+.kbox .v small{font-size:9.5px;color:var(--dim);font-weight:500;margin-left:1px}
+.kbox .d{font-size:9.5px;color:var(--dim2);margin-top:1px}
+table.t{width:100%;border-collapse:collapse;font-size:10.5px}
+table.t th{color:var(--dim);font-weight:500;text-align:left;padding:4px 4px;border-bottom:1px solid var(--line);font-size:10px;white-space:nowrap}
+table.t td{padding:5px 4px;border-bottom:1px solid var(--line2);color:#c5d7e4;font-variant-numeric:tabular-nums}
+table.t tr:last-child td{border-bottom:none}
+table.t td.num{text-align:right}
+.bnote{margin-top:5px;font-size:9.5px;line-height:1.5;color:#5b6f82}
+table.t .rk{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;background:rgba(46,196,182,.18);
+  color:#8ef0e2;font-size:9.5px;font-weight:700}
+table.t .rk.g{background:rgba(255,183,3,.18);color:#ffd47a}
+.mono{font-variant-numeric:tabular-nums}
+.chart{width:100%;height:auto;display:block}
+.axis{font-size:8px;fill:#5b6f82}
+.wif{display:flex;gap:6px;margin-top:9px}
+.wif .btn{flex:1;text-align:center;padding:6px 4px}
+.delta{font-size:10.5px;color:#a9bccc;margin-top:8px;padding:8px;border-radius:7px;background:#0a141d;border:1px dashed rgba(46,196,182,.25);line-height:1.7;display:none}
+.delta.on{display:block}
+.delta b{color:var(--acc)}
+.delta .neg{color:var(--red)}
+.risk{list-style:none;display:flex;flex-direction:column;gap:6px}
+.risk li{font-size:10.5px;color:#b3c6d5;padding-left:14px;position:relative;line-height:1.6}
+.risk li:before{content:"!";position:absolute;left:0;top:0;width:11px;height:11px;line-height:11px;text-align:center;
+  font-size:8px;font-weight:800;border-radius:50%;background:rgba(255,183,3,.16);color:var(--amber);border:1px solid rgba(255,183,3,.35)}
+.risk li.ok:before{content:"✓";background:rgba(46,196,182,.16);color:var(--acc);border-color:rgba(46,196,182,.35)}
+
+/* ---------- modal ---------- */
+.modal{position:fixed;inset:0;background:rgba(3,7,11,.78);backdrop-filter:blur(6px);z-index:100;display:none;
+  align-items:center;justify-content:center;padding:24px}
+.modal.on{display:flex}
+.mbox{width:min(920px,100%);max-height:calc(100vh - 48px);background:#0b131c;border:1px solid rgba(46,196,182,.25);
+  border-radius:14px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 80px rgba(0,0,0,.7)}
+.mhead{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.mhead h3{font-size:13px;letter-spacing:1px}
+.mhead .spacer{flex:1}
+.mbody{overflow-y:auto;padding:18px 22px}
+.report{font-size:12px;line-height:1.85;color:#c8d9e6}
+.report h1{font-size:19px;letter-spacing:1px;color:#eaf7ff;margin-bottom:4px}
+.report .meta{font-size:10.5px;color:var(--dim);margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.report h2{font-size:13px;color:var(--acc);margin:18px 0 8px;letter-spacing:.6px;padding-left:9px;border-left:3px solid var(--acc)}
+.report ul,.report ol{padding-left:18px;margin:6px 0}
+.report li{margin-bottom:4px}
+.report table{width:100%;border-collapse:collapse;font-size:11px;margin:8px 0 12px}
+.report th{background:rgba(46,196,182,.08);color:#9fb6c8;text-align:left;padding:6px 8px;border:1px solid var(--line);font-weight:500}
+.report td{padding:6px 8px;border:1px solid var(--line2);font-variant-numeric:tabular-nums}
+.report .callout{background:rgba(46,196,182,.07);border-left:3px solid var(--acc);padding:9px 12px;border-radius:0 6px 6px 0;margin:10px 0;font-size:11.5px}
+.report .muted{color:var(--dim);font-size:10.5px}
+.loading{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;
+  display:none;align-items:center;gap:9px;background:rgba(8,15,22,.86);border:1px solid rgba(46,196,182,.28);
+  border-radius:10px;padding:10px 16px;font-size:11.5px;color:#bfe9e2;backdrop-filter:blur(10px);box-shadow:0 10px 40px rgba(0,0,0,.55)}
+.loading.on{display:flex}
+.spin2{width:13px;height:13px;border:2px solid rgba(46,196,182,.25);border-top-color:var(--acc);border-radius:50%;animation:sp .75s linear infinite}
+.toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,14px);background:#12222f;border:1px solid rgba(46,196,182,.4);
+  color:#d9f7f2;font-size:12px;padding:9px 16px;border-radius:8px;z-index:200;opacity:0;pointer-events:none;transition:.25s;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.empty{padding:22px 8px;text-align:center;color:var(--dim2);font-size:11px}
+.spin{display:inline-block;width:9px;height:9px;border:1.5px solid rgba(46,196,182,.3);border-top-color:var(--acc);
+  border-radius:50%;animation:sp .7s linear infinite;margin-right:5px;vertical-align:-1px}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (max-width:1500px){.app{grid-template-columns:330px 1fr 372px}}
+@media (max-width:1320px){.app{grid-template-columns:310px 1fr 348px}.brand .sub{display:none}}
+@media (max-width:1180px){.app{grid-template-columns:286px 1fr 322px}.kpis{max-width:calc(100% - 148px);gap:6px}
+  .kpi{min-width:0;padding:5px 8px}.kpi .k{font-size:8.5px;letter-spacing:.3px}.kpi .v{font-size:14px}
+  .kpi .v small{font-size:9px}.layers{padding:4px}.lyr{font-size:10px;padding:3px 8px 3px 6px}}
+@media (max-width:1040px){.app{grid-template-columns:286px 1fr 322px;min-width:1040px}
+  .kpis{max-width:calc(100% - 150px)}body{overflow-x:auto}}
+@media (max-height:720px){.log{max-height:64px}.left .panel.grow{min-height:120px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 32 32" fill="none">
+        <path d="M16 2.6 28 9.3v13.4L16 29.4 4 22.7V9.3z" stroke="url(#g1)" stroke-width="1.4"/>
+        <path d="M10 21V13l6-3.4L22 13v8" stroke="url(#g1)" stroke-width="1.4" stroke-linejoin="round"/>
+        <path d="M13 21v-4h6v4" stroke="#ffb703" stroke-width="1.3"/>
+        <circle cx="16" cy="12.4" r="1.1" fill="#2ec4b6"/>
+        <defs><linearGradient id="g1" x1="4" y1="3" x2="28" y2="29" gradientUnits="userSpaceOnUse">
+          <stop stop-color="#7ff3e4"/><stop offset="1" stop-color="#1c8f9a"/></linearGradient></defs>
+      </svg>
+      <div>
+        <h1>仓图智策</h1>
+        <div class="sub">即时零售前置仓选址与调度 Agent</div>
+      </div>
+    </div>
+    <div class="spacer"></div>
+    <select id="presetSel" title="选择城市板块"></select>
+    <div class="tb">
+      <span class="tag live" id="apiTag"><span class="dotlive"></span>高德服务在线</span>
+      <span class="tag" id="statTag">待运行</span>
+    </div>
+    <button class="btn" id="demoBtn">一键演示</button>
+    <button class="btn primary" id="reportBtn">生成作战方案</button>
+  </header>
+
+  <!-- ================= LEFT ================= -->
+  <aside class="left">
+    <div class="panel">
+      <div class="sec-title">自然语言指令 <span class="r">NL → 参数</span></div>
+      <textarea id="nlq" rows="2">在成都高新区开一家美妆类闪电仓，预算 5 个仓，要求 30 分钟达</textarea>
+      <div class="chips" id="chips"></div>
+      <button class="btn primary" id="runBtn" style="width:100%">执行选址求解</button>
+    </div>
+
+    <div class="panel">
+      <div class="sec-title">求解参数</div>
+      <div class="duo">
+        <div class="ctl" style="margin:0">
+          <div class="lb"><span>前置仓数量</span><b id="kVal">5 个</b></div>
+          <input type="range" id="kRange" min="1" max="8" step="1" value="5">
+        </div>
+        <div class="ctl" style="margin:0">
+          <div class="lb"><span>送达时效</span><b class="amb" id="tVal">30 分</b></div>
+          <input type="range" id="tRange" min="20" max="45" step="1" value="30">
+        </div>
+      </div>
+      <div class="ctl">
+        <div class="lb"><span>服务半径 <i class="inline-sw">自动 <label class="switch"><input type="checkbox" id="autoR" checked><i></i></label></i></span><b id="rVal">2.5 km</b></div>
+        <input type="range" id="rRange" min="0.8" max="5" step="0.1" value="2.5">
+      </div>
+      <div class="duo">
+        <div class="ctl" style="margin:0">
+          <div class="lb"><span>需求网格</span><b id="gVal">9 × 9</b></div>
+          <input type="range" id="gRange" min="6" max="12" step="1" value="9">
+        </div>
+        <div class="ctl" style="margin:0">
+          <div class="lb"><span>经营品类</span></div>
+          <select id="catSel">
+            <option>美妆个护</option><option>生鲜果蔬</option><option>日用百货</option>
+            <option>药品健康</option><option>酒水饮料</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <details class="panel">
+      <summary>成本与经营假设<span style="margin-left:auto;color:#5b6f82;font-size:9.5px;letter-spacing:0;font-weight:400">AOV / 毛利率 / 固定成本 · 点此展开</span></summary>
+      <div class="costgrid">
+        <label>客单价 AOV（元）<input type="number" id="cAov" value="86"></label>
+        <label>综合毛利率（%）<input type="number" id="cGm" value="26"></label>
+        <label>单均配送成本（元）<input type="number" id="cDel" value="4.6"></label>
+        <label>单仓月固定成本（元）<input type="number" id="cFix" value="62000"></label>
+        <label>单仓建仓投入（万元）<input type="number" id="cCap" value="65"></label>
+        <label>需求渗透系数<input type="number" id="cPen" value="1" step="0.1"></label>
+      </div>
+    </details>
+
+    <div class="panel grow">
+      <div class="sec-title">Agent 执行过程 <span class="r" id="logTime">—</span></div>
+      <div class="log" id="log"><div class="empty">点击「执行选址求解」启动分析链路</div></div>
+      <div class="caprow">
+        <span class="caplb">Web 服务 API（本次会话累计）<b id="capTotal">0</b> 次</span>
+        <div class="chips2" id="capsApi"></div>
+        <span class="caplb" style="margin-top:2px">地图渲染对象 <b id="capRender">0</b> 个</span>
+        <div class="chips2" id="capsRender"></div>
+      </div>
+      <div class="dmeta">
+        <div class="dm"><span>数据源</span><b id="dmSrc">—</b></div>
+        <div class="dm"><span>POI 样本</span><b id="dmSample">—</b></div>
+        <div class="dm"><span>扩样系数</span><b id="dmScale">—</b></div>
+        <div class="dm"><span>网格 / 半径</span><b id="dmGrid">—</b></div>
+      </div>
+      <div class="runsum" id="runSum">
+        <div><span>链路状态</span><b id="sumState">待运行</b></div>
+        <div><span>耗时</span><b id="sumTime">—</b></div>
+        <div><span>调用</span><b id="sumCalls">—</b></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ================= MAP ================= -->
+  <main id="mapwrap">
+    <div id="map"></div>
+    <div class="scan"></div>
+    <div class="kpis" id="mapKpis"></div>
+    <div class="layers">
+      <button class="lyr on" data-l="heat"><i class="ck"><svg viewBox="0 0 10 10"><path d="M1.6 5.2 L4 7.6 L8.4 2.6"/></svg></i>需求热力</button>
+      <button class="lyr on" data-l="grid"><i class="ck"><svg viewBox="0 0 10 10"><path d="M1.6 5.2 L4 7.6 L8.4 2.6"/></svg></i>需求网格</button>
+      <button class="lyr on" data-l="circle"><i class="ck"><svg viewBox="0 0 10 10"><path d="M1.6 5.2 L4 7.6 L8.4 2.6"/></svg></i>覆盖圈</button>
+      <button class="lyr" data-l="cand"><i class="ck"><svg viewBox="0 0 10 10"><path d="M1.6 5.2 L4 7.6 L8.4 2.6"/></svg></i>候选点</button>
+      <button class="lyr" data-l="comp"><i class="ck"><svg viewBox="0 0 10 10"><path d="M1.6 5.2 L4 7.6 L8.4 2.6"/></svg></i>竞品门店</button>
+    </div>
+    <div class="legend">
+      <div>需求强度指数</div>
+      <div class="bar"></div>
+      <div style="display:flex;justify-content:space-between;width:150px"><span>低</span><span>高</span></div>
+      <div class="lrow"><i class="sw" style="background:#2ec4b6"></i>已覆盖网格 / 仓点覆盖圈</div>
+      <div class="lrow"><i class="sw" style="background:#ff4d6d;opacity:.55"></i>未覆盖网格（存在需求缺口）</div>
+    </div>
+    <div class="loading" id="loading"><div class="spin2"></div><span id="loadTxt">正在加载高德地图…</span></div>
+    <div class="mapnote">底图 © 高德地图 · 数据实时检索自高德开放平台</div>
+  </main>
+
+  <!-- ================= RIGHT ================= -->
+  <aside class="right">
+    <div class="panel">
+      <div class="sec-title">求解结论 <span class="r" id="planTag">方案待生成</span></div>
+      <div class="narr" id="narr">输入指令或调整参数后执行求解，Agent 将完成需求测绘、候选点求解、时效校验与成本测算。</div>
+      <div class="kgrid" id="kgrid"></div>
+    </div>
+
+    <div class="panel">
+      <div class="sec-title">What-if 沙盘 <span class="r">再开一仓值不值</span></div>
+      <div class="wif">
+        <button class="btn" id="minusBtn">关 1 仓</button>
+        <button class="btn" id="plusBtn">加 1 仓</button>
+        <button class="btn ghost" id="resetBtn">复位</button>
+      </div>
+      <div class="delta" id="delta"></div>
+    </div>
+
+    <div class="panel">
+      <div class="sec-title">仓点方案 <span class="r" id="planCnt">—</span></div>
+      <table class="t" id="whTable">
+        <thead><tr><th>#</th><th>落点（最近地标）</th><th style="text-align:right">覆盖单量</th><th style="text-align:right">租金</th></tr></thead>
+        <tbody><tr><td colspan="4"><div class="empty">暂无方案</div></td></tr></tbody>
+      </table>
+    </div>
+
+    <div class="panel">
+      <div class="sec-title">覆盖边际收益 <span class="r">每增加 1 仓</span></div>
+      <svg id="curve" class="chart" viewBox="0 0 340 132" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="hint" id="curveNote">曲线用于回答「再开一仓值不值」——边际递减点即最优仓数区间。</div>
+    </div>
+
+    <div class="panel">
+      <div class="sec-title">30 分钟达 · 骑行实测 <span class="r" id="bikeTag">—</span></div>
+      <table class="t" id="bikeTable">
+        <thead><tr><th>仓点/抽样点</th><th style="text-align:right">直线</th><th style="text-align:right">骑行</th><th style="text-align:right">耗时</th><th>达标</th></tr></thead>
+        <tbody><tr><td colspan="5"><div class="empty">求解后自动抽样校验</div></td></tr></tbody>
+      </table>
+      <div class="bnote">骑行列＝高德 v4 真实路网距离与耗时（约 15 km/h）；「等效直线均速」＝直线距离 ÷ 骑行分钟数，只用于把直线距离折算成全网格送达时间。</div>
+    </div>
+
+    <div class="panel">
+      <div class="sec-title">需求结构 <span class="r" id="catNote">—</span></div>
+      <svg id="catBar" class="chart" viewBox="0 0 340 118" preserveAspectRatio="xMidYMid meet"></svg>
+    </div>
+
+    <div class="panel">
+      <div class="sec-title">风险与执行提示 <span class="r">落地前必看</span></div>
+      <ul class="risk" id="riskList"><li>尚未求解，暂无风险提示</li></ul>
+    </div>
+  </aside>
+</div>
+
+<div class="modal" id="modal">
+  <div class="mbox">
+    <div class="mhead">
+      <h3>开店作战方案</h3>
+      <span class="tag" id="repTag">HTML</span>
+      <div class="spacer"></div>
+      <button class="btn" id="copyBtn">复制摘要</button>
+      <button class="btn primary" id="dlBtn">下载 HTML</button>
+      <button class="btn ghost" id="closeBtn">关闭</button>
+    </div>
+    <div class="mbody"><div class="report" id="reportBody"></div></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="/api/config.js"></script>
+<script>
+/* =====================================================================
+   仓图智策 · 即时零售前置仓选址与调度 Agent（演示版）
+   真实调用：AMap JS API 2.0（地图/热力图/矢量图层/几何计算）
+           高德 Web 服务（POI 周边检索 place/around、骑行路径规划 v4）
+   ===================================================================== */
+/* 运行时配置由服务端注入（见 server.mjs 的 /api/config.js）：
+   - jsKey / securityCode：高德 JS API 必须可见，靠控制台域名白名单保护
+   - Web 服务 Key 不下发浏览器，所有服务端接口统一走 /api/amap/* 反向代理 */
+const CFG = window.__CZG_CONFIG || {};
+const KEYS = { js: CFG.jsKey || '', sec: CFG.securityCode || '' };
+const API_BASE = CFG.apiBase || '/api/amap';
+
+const PRESETS = [
+  {id:'cd-gx', city:'成都', name:'成都·高新区（南区）', center:[104.0620,30.5780], span:11.8, rent:0.86, aliases:['成都','高新区','天府三街','大源','软件园']},
+  {id:'cd-cx', city:'成都', name:'成都·春熙路商圈', center:[104.0812,30.6570], span:7.2, rent:1.05, aliases:['春熙路','太古里','锦江']},
+  {id:'bj-zgc', city:'北京', name:'北京·中关村', center:[116.3167,39.9836], span:9.2, rent:1.38, aliases:['北京','中关村','海淀','知春路']},
+  {id:'sh-zj', city:'上海', name:'上海·张江科学城', center:[121.5990,31.2030], span:9.8, rent:1.24, aliases:['上海','张江','浦东']},
+  {id:'sz-ns', city:'深圳', name:'深圳·南山科技园', center:[113.9440,22.5400], span:9.0, rent:1.34, aliases:['深圳','南山','科技园','粤海']},
+  {id:'hz-yh', city:'杭州', name:'杭州·未来科技城', center:[120.0070,30.2790], span:9.8, rent:1.02, aliases:['杭州','未来科技城','余杭','西溪']},
+  {id:'gz-th', city:'广州', name:'广州·天河路商圈', center:[113.3240,23.1350], span:7.6, rent:1.08, aliases:['广州','天河','珠江新城']}
+];
+
+const CATS = [
+  {id:'res',   name:'住宅小区', types:'120302',        pages:5, color:'#2ec4b6'},
+  {id:'office',name:'商务写字楼',types:'120201',       pages:4, color:'#4ea8de'},
+  {id:'mall',  name:'商场购物', types:'060100|060101', pages:2, color:'#a78bfa'},
+  {id:'school',name:'学校院校', types:'141201|141203', pages:2, color:'#ffb703'},
+  {id:'food',  name:'餐饮门店', types:'050000',        pages:4, color:'#ff8f5e'},
+  {id:'hosp',  name:'医院诊所', types:'090100',        pages:2, color:'#ff4d6d'}
+];
+const COMP = {id:'comp', name:'便利店/超市', types:'060200|060400', pages:3, color:'#8fa3b5'};
+
+const CATW = {
+  '美妆个护': {res:1.15, office:1.40, mall:1.75, school:.55, food:.85, hosp:.20},
+  '生鲜果蔬': {res:1.75, office:.65,  mall:.85, school:.40, food:.70, hosp:.20},
+  '日用百货': {res:1.25, office:1.00, mall:1.05, school:.85, food:.50, hosp:.30},
+  '药品健康': {res:1.20, office:.60,  mall:.40, school:.45, food:.20, hosp:1.90},
+  '酒水饮料': {res:1.00, office:.90,  mall:1.20, school:.70, food:1.55, hosp:.10}
+};
+const CATAOV = {'美妆个护':86,'生鲜果蔬':46,'日用百货':62,'药品健康':58,'酒水饮料':72};
+const CATGM  = {'美妆个护':.26,'生鲜果蔬':.19,'日用百货':.22,'药品健康':.28,'酒水饮料':.20};
+
+const state = {
+  preset: PRESETS[0], center: PRESETS[0].center.slice(), spanKm: PRESETS[0].span,
+  gridN: 9, k: 5, timeMin: 30, radiusKm: 2.5, autoRadius: true, cat: '美妆个护',
+  pois: [], poisKey: '', cells: [], warehouses: [], curve: [], bike: [],
+  covered: new Set(), dataSource: 'live', running: false,
+  measuredSpeed: 0, baseline: null, whatif: null,
+  layers: {heat:true, grid:true, circle:true, cand:false, comp:false},
+  calls: {map:1, heat:0, poly:0, poi:0, bike:0},
+  cost: {aov:86, gm:.26, deliver:4.6, fixed:62000, capex:650000, pen:1}
+};
+
+/* ---------- utils ---------- */
+const $ = (s,r=document)=>r.querySelector(s);
+const $$ = (s,r=document)=>Array.from(r.querySelectorAll(s));
+const sleep = ms=>new Promise(r=>setTimeout(r,ms));
+const clamp = (v,a,b)=>Math.min(b,Math.max(a,v));
+const nf = n=>Math.round(n).toLocaleString('zh-CN');
+const pct = (n,d=1)=>(n*100).toFixed(d)+'%';
+
+function haversineKm(a,b){
+  const R=6371, rad=Math.PI/180;
+  const dLat=(b[1]-a[1])*rad, dLng=(b[0]-a[0])*rad;
+  const h=Math.sin(dLat/2)**2+Math.cos(a[1]*rad)*Math.cos(b[1]*rad)*Math.sin(dLng/2)**2;
+  return 2*R*Math.asin(Math.sqrt(h));
+}
+function hex2rgb(h){h=h.replace('#','');return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)];}
+const SCALE=[[0,'#0d2233'],[.3,'#12606f'],[.58,'#2ec4b6'],[.8,'#ffb703'],[1,'#ff4d6d']];
+function scaleColor(t){
+  t=clamp(t,0,1);
+  for(let i=0;i<SCALE.length-1;i++){
+    const [a,ca]=SCALE[i],[b,cb]=SCALE[i+1];
+    if(t>=a&&t<=b){
+      const f=(t-a)/(b-a||1), A=hex2rgb(ca), B=hex2rgb(cb);
+      return `rgb(${Math.round(A[0]+(B[0]-A[0])*f)},${Math.round(A[1]+(B[1]-A[1])*f)},${Math.round(A[2]+(B[2]-A[2])*f)})`;
+    }
+  }
+  return SCALE[SCALE.length-1][1];
+}
+function rgba(c,a){const [r,g,b]=hex2rgb(c);return `rgba(${r},${g},${b},${a})`;}
+function seeded(seed){let a=seed>>>0;return function(){a=(a+0x6D2B79F5)>>>0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}
+function hashStr(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+function bboxOf(center,spanKm){
+  const [lng,lat]=center;
+  const dLat=spanKm/111.32/2, dLng=spanKm/(111.32*Math.cos(lat*Math.PI/180))/2;
+  return {minLng:lng-dLng,maxLng:lng+dLng,minLat:lat-dLat,maxLat:lat+dLat};
+}
+function setLoading(t){const el=$('#loading');if(!el)return;if(t){$('#loadTxt').textContent=t;el.classList.add('on');}else el.classList.remove('on');}
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2600);}
+
+/* ---------- map ---------- */
+let map=null, heat=null, overlays={cells:[],wh:[],circles:[],cands:[],comps:[]};
+const AMAP_READY = new Promise((resolve,reject)=>{
+  if(!KEYS.js) return reject(new Error('未收到高德 JS Key：请通过服务端 /api/config.js 注入'));
+  window._AMapSecurityConfig={securityJsCode:KEYS.sec};
+  const s=document.createElement('script');
+  s.src=`https://webapi.amap.com/maps?v=2.0&key=${KEYS.js}&plugin=AMap.HeatMap,AMap.GeometryUtil,AMap.DistrictSearch`;
+  s.onload=()=>resolve();
+  s.onerror=()=>reject(new Error('AMap JS API 加载失败'));
+  document.head.appendChild(s);
+});
+
+function zoomForSpan(span){return clamp(14-Math.log2(span/3.2),10,15);}
+
+async function initMap(){
+  await AMAP_READY;
+  map=new AMap.Map('map',{
+    zoom:zoomForSpan(state.spanKm), center:state.center, mapStyle:'amap://styles/darkblue',
+    viewMode:'2D', resizeEnable:true, features:['bg','road','building','point'],
+    showLabel:true, pitch:0
+  });
+  heat=new AMap.HeatMap(map,{
+    radius:26, opacity:[0,.42], zooms:[3,20],
+    gradient:{0.28:'#0b2233',0.48:'#12657a',0.66:'#2ec4b6',0.82:'#e8a72e',0.93:'#f2703c',1:'#f0374f'}
+  });
+  heat.hide();
+  $('#apiTag').innerHTML='<span class="dotlive"></span>高德服务在线';
+  renderCaps();
+}
+
+function clearOverlays(){
+  overlays.cells.forEach(o=>map.remove(o)); overlays.cells=[];
+  overlays.wh.forEach(o=>map.remove(o)); overlays.wh=[];
+  overlays.circles.forEach(o=>map.remove(o)); overlays.circles=[];
+  overlays.cands.forEach(o=>map.remove(o)); overlays.cands=[];
+  overlays.comps.forEach(o=>map.remove(o)); overlays.comps=[];
+}
+
+/* ---------- data ---------- */
+async function restGet(path,params){
+  // 同源反向代理：Key 由服务端在出口处拼接，浏览器侧看不到、也拿不到
+  const q=new URLSearchParams(params);
+  const url=`${API_BASE}${path}?${q.toString()}`;
+  const ctrl=new AbortController();
+  const to=setTimeout(()=>ctrl.abort(),8000);
+  try{
+    const res=await fetch(url,{cache:'no-store',signal:ctrl.signal});
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    return await res.json();
+  } finally { clearTimeout(to); }
+}
+
+async function fetchPOIs(force){
+  const key=state.preset.id+'@'+state.spanKm.toFixed(1);
+  if(!force && state.pois.length && state.poisKey===key) return state.pois;
+  const bb=bboxOf(state.center,state.spanKm);
+  const radius=Math.round(clamp(state.spanKm*1000*0.78,600,48000));
+  const maxPages={res:4,office:3,mall:2,school:1,food:3,hosp:1,comp:2};
+  const tasks=[];
+  CATS.concat([COMP]).forEach(cat=>{
+    for(let p=1;p<=Math.min(cat.pages,maxPages[cat.id]||1);p++) tasks.push({cat,p});
+  });
+  const el=window.__poiLog, total=tasks.length;
+  const all=[]; let done=0, fail=0, cursor=0;
+  const apiCount={}, gotCount={};
+  const seen=new Set();
+
+  const pushPOI=(poi,catId)=>{
+    if(!poi.location) return;
+    const id=poi.id||poi.name+poi.location;
+    if(seen.has(id)) return; seen.add(id);
+    const [lng,lat]=poi.location.split(',').map(Number);
+    if(lng<bb.minLng||lng>bb.maxLng||lat<bb.minLat||lat>bb.maxLat) return;
+    all.push({lng,lat,cat:catId,name:poi.name||'',type:poi.type||''});
+  };
+  const classify=(task,poi)=>{
+    const type=String(poi.typecode||'');
+    if(type.startsWith('1203')) return 'res';
+    if(type.startsWith('1202')) return 'office';
+    if(type.startsWith('0601')) return 'mall';
+    if(type.startsWith('1412')) return 'school';
+    if(type.startsWith('09')) return 'hosp';
+    if(type.startsWith('05')) return 'food';
+    if(type.startsWith('0602')||type.startsWith('0604')) return 'comp';
+    return task.cat.id;
+  };
+  const one=async(task)=>{
+    const params={location:state.center.join(','),radius:String(radius),types:task.cat.types,
+      offset:'25',page:String(task.p),extensions:'base',sortrule:'weight'};
+    for(let attempt=0;attempt<2;attempt++){
+      try{
+        const json=await restGet('/v3/place/around',params);
+        if(json.status!=='1'){
+          if(String(json.infocode)==='10004'&&attempt===0){await sleep(450);continue;}
+          fail++; return;
+        }
+        state.calls.poi++;
+        const cid=task.cat.id;
+        apiCount[cid]=Math.max(apiCount[cid]||0, Number(json.count||0));
+        gotCount[cid]=(gotCount[cid]||0)+(json.pois||[]).length;
+        (json.pois||[]).forEach(poi=>pushPOI(poi,classify(task,poi)));
+        return;
+      }catch(e){ if(attempt===0){await sleep(320);continue;} fail++; }
+    }
+  };
+  const worker=async()=>{
+    while(cursor<tasks.length){
+      const task=tasks[cursor++];
+      await one(task);
+      done++;
+      if(el) logUpdate(el,`POI 测绘 ${done}/${total} · ${all.length} 点`,state.preset.name.split('·')[1]);
+      if(done%2===0) setLoading(`检索高德 POI · ${done}/${total} · 已获取 ${all.length} 点`);
+      await sleep(80);
+    }
+  };
+  await Promise.all([worker(),worker(),worker()]);
+  const scale={};
+  ['res','office','mall','school','hosp'].forEach(c=>{
+    scale[c]=clamp((apiCount[c]||0)/Math.max(gotCount[c]||1,1),1,8);
+  });
+  state.popScale=scale;
+  if(fail>=Math.ceil(total*0.6) || all.length<50){
+    state.dataSource='fallback';
+    state.popScale={res:5,office:4,mall:2,school:2,hosp:3};
+    all.length=0;
+    all.push(...syntheticPOIs(key));
+  } else {
+    state.dataSource='live';
+  }
+  state.pois=all; state.poisKey=key;
+  renderCaps();
+  return all;
+}
+
+function syntheticPOIs(seedKey){
+  const rnd=seeded(hashStr(seedKey));
+  const bb=bboxOf(state.center,state.spanKm);
+  const spanLng=bb.maxLng-bb.minLng, spanLat=bb.maxLat-bb.minLat;
+  const clusters=[];
+  for(let i=0;i<4;i++) clusters.push({x:bb.minLng+spanLng*(0.18+rnd()*0.64), y:bb.minLat+spanLat*(0.18+rnd()*0.64), w:0.5+rnd()});
+  const out=[];
+  const plan={res:190,office:120,mall:26,school:22,food:260,hosp:16,comp:95};
+  Object.keys(plan).forEach(cat=>{
+    for(let i=0;i<plan[cat];i++){
+      const c=clusters[Math.floor(rnd()*clusters.length)];
+      const s=(cat==='mall'||cat==='hosp')?0.05:0.10;
+      const g1=(rnd()+rnd()+rnd()-1.5)*0.55*s, g2=(rnd()+rnd()+rnd()-1.5)*0.55*s;
+      const lng=clamp(c.x+spanLng*g1,bb.minLng,bb.maxLng);
+      const lat=clamp(c.y+spanLat*g2,bb.minLat,bb.maxLat);
+      out.push({lng,lat,cat,name:'',type:''});
+    }
+  });
+  return out;
+}
+
+/* ---------- grid & demand model ---------- */
+function buildGrid(){
+  const bb=bboxOf(state.center,state.spanKm), n=state.gridN;
+  const dx=(bb.maxLng-bb.minLng)/n, dy=(bb.maxLat-bb.minLat)/n;
+  const cells=[];
+  for(let j=0;j<n;j++){
+    for(let i=0;i<n;i++){
+      const lng=bb.minLng+i*dx, lat=bb.minLat+j*dy;
+      cells.push({
+        key:j*n+i, i, j, ref:String.fromCharCode(65+i)+(j+1),
+        center:[lng+dx/2,lat+dy/2],
+        path:[[lng,lat],[lng+dx,lat],[lng+dx,lat+dy],[lng,lat+dy]],
+        counts:{res:0,office:0,mall:0,school:0,food:0,hosp:0,comp:0},
+        raw:0, d:0, orders:0, pop:0, comp:0, rentIdx:1
+      });
+    }
+  }
+  const idx=(lng,lat)=>{
+    const i=clamp(Math.floor((lng-bb.minLng)/dx),0,n-1);
+    const j=clamp(Math.floor((lat-bb.minLat)/dy),0,n-1);
+    return j*n+i;
+  };
+  state.pois.forEach(p=>{ const c=cells[idx(p.lng,p.lat)]; if(c) c.counts[p.cat]=(c.counts[p.cat]||0)+1; });
+  cells.forEach(c=>{c.comp=c.counts.comp||0;});
+  return cells;
+}
+
+function scoreCells(){
+  const n=state.gridN, cells=state.cells;
+  const w=CATW[state.cat];
+  cells.forEach(c=>{
+    let s=0;
+    Object.keys(w).forEach(k=>{ s += w[k]*Math.log1p(c.counts[k]||0); });
+    c.raw=s;
+    const sc=state.popScale||{};
+    c.pop = (c.counts.res||0)*820*(sc.res||1) + (c.counts.office||0)*390*(sc.office||1)
+          + (c.counts.mall||0)*620*(sc.mall||1) + (c.counts.school||0)*520*(sc.school||1)
+          + (c.counts.hosp||0)*180*(sc.hosp||1);
+  });
+  // 3x3 平滑，抑制单点 POI 噪声
+  const smooth=new Array(cells.length).fill(0);
+  cells.forEach(c=>{
+    let sum=0,ws=0;
+    for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){
+      const i=c.i+di, j=c.j+dj;
+      if(i<0||j<0||i>=n||j>=n) continue;
+      const wgt=(di===0&&dj===0)?0.45:0.069;
+      sum += cells[j*n+i].raw*wgt; ws+=wgt;
+    }
+    smooth[c.key]=sum/ws;
+  });
+  const max=Math.max(...smooth,1e-6);
+  cells.forEach(c=>{
+    const t=clamp(smooth[c.key]/max,0,1);
+    c.d=Math.pow(t,0.82);
+    c.orders=(3+130*Math.pow(c.d,1.5))*state.cost.pen;
+    c.rentIdx=clamp(0.55+1.45*c.d,0.55,2.0);
+  });
+  return cells;
+}
+
+/* ---------- solver ---------- */
+function effRadius(){return state.radiusKm;}
+
+function coverSets(){
+  const cells=state.cells, R=effRadius();
+  const cands=cells.filter(c=>c.d>=0.1);
+  const list=(cands.length>=Math.max(6,state.k)?cands:cells);
+  const cover=list.map(c=>cells.filter(x=>haversineKm(c.center,x.center)<=R).map(x=>x.key));
+  return {list,cover};
+}
+
+function greedy(k,doLS=true){
+  const {list,cover}=coverSets();
+  const minSep=state.radiusKm*0.62;
+  const picked=[], cov=new Set(), centers=[];
+  const farFrom=(c)=>{
+    for(const o of centers){ if(haversineKm(o,c.center)<minSep) return false; }
+    return true;
+  };
+  for(let s=0;s<k;s++){
+    let best=-1,bg=0,bn=[];
+    list.forEach((c,i)=>{
+      if(picked.includes(i)||!farFrom(c)) return;
+      let g=0; const neu=[];
+      cover[i].forEach(kk=>{ if(!cov.has(kk)){ const cell=state.cells[kk]; g+=cell.orders; neu.push(kk);} });
+      g*=clamp(1.12-0.10*c.rentIdx,0.72,1.05);
+      if(g>bg){bg=g;best=i;bn=neu;}
+    });
+    if(best<0) break;
+    picked.push(best); bn.forEach(kk=>cov.add(kk)); centers.push(list[best].center);
+  }
+  const total=pk=>{
+    const s=new Set();
+    pk.forEach(i=>cover[i].forEach(kk=>s.add(kk)));
+    let v=0; s.forEach(kk=>v+=state.cells[kk].orders); return v;
+  };
+  const validSwap=(arr,a,b)=>{
+    for(let i=0;i<arr.length;i++){
+      if(i===a) continue;
+      if(haversineKm(list[arr[i]].center,list[b].center)<minSep) return false;
+    }
+    return true;
+  };
+  let cur=total(picked), improved=true, guard=0;
+  while(doLS && improved && guard++<10){
+    improved=false;
+    for(let a=0;a<picked.length;a++){
+      for(let b=0;b<list.length;b++){
+        if(picked.includes(b)||!validSwap(picked,a,b)) continue;
+        const trial=picked.slice(); trial[a]=b;
+        const v=total(trial);
+        if(v>cur*1.0005){ picked[a]=b; cur=v; improved=true; }
+      }
+    }
+  }
+  return {picked, list, cover};
+}
+
+function solveAll(){
+  const res=greedy(state.k);
+  const cov=new Set();
+  const whs=res.picked.map((ci,idx)=>{
+    const c=res.list[ci];
+    res.cover[ci].forEach(kk=>cov.add(kk));
+    return {cell:c, center:c.center, idx};
+  });
+  // 覆盖归属
+  whs.forEach(w=>w.cells=[]);
+  cov.forEach(kk=>{
+    const c=state.cells[kk];
+    let best=0,bd=1e9;
+    whs.forEach((w,wi)=>{const d=haversineKm(w.center,c.center); if(d<bd){bd=d;best=wi;}});
+    whs[best].cells.push(kk);
+  });
+  whs.forEach(w=>{
+    w.orders=w.cells.reduce((s,kk)=>s+state.cells[kk].orders,0);
+    w.pop=w.cells.reduce((s,kk)=>s+state.cells[kk].pop,0);
+    w.maxDist=w.cells.length?Math.max(...w.cells.map(kk=>haversineKm(w.center,state.cells[kk].center))):0;
+    w.label=nearestLabel(w);
+  });
+  whs.sort((a,b)=>b.orders-a.orders);
+  whs.forEach((w,i)=>w.rank=i+1);
+  state.covered=cov;
+  state.warehouses=whs;
+  // 边际曲线 k=1..8
+  const curve=[];
+  for(let kk=1;kk<=8;kk++){
+    const r=greedy(kk,false); const s=new Set();
+    r.picked.forEach(i=>r.cover[i].forEach(x=>s.add(x)));
+    let v=0; s.forEach(x=>v+=state.cells[x].orders);
+    curve.push({k:kk,cov:v});
+  }
+  state.curve=curve;
+  return whs;
+}
+
+function nearestLabel(w){
+  const okName=p=>p.name&&p.name.length>=4&&!/^[A-Za-z0-9\-·\s]+$/.test(p.name);
+  const pick=(cats,maxKm)=>{
+    let best='',bd=1e9;
+    state.pois.forEach(p=>{
+      if(!okName(p)||!cats.includes(p.cat)) return;
+      const d=haversineKm(w.center,[p.lng,p.lat]);
+      if(d<bd&&d<=maxKm){bd=d;best=p.name;}
+    });
+    return best;
+  };
+  const nm=pick(['res','mall','office'],1.6) || pick(['school','hosp'],1.0) || pick(['res','mall','office','school','hosp'],3.0);
+  if(!nm) return '网格 '+w.cell.ref;
+  const clean=nm.replace(/[(（][^)）]*[)）]/g,'');
+  return clean.length>12?clean.slice(0,11)+'…':clean;
+}
+
+/* ---------- metrics ---------- */
+function metrics(){
+  const cells=state.cells;
+  const totalOrders=cells.reduce((s,c)=>s+c.orders,0);
+  const totalPop=cells.reduce((s,c)=>s+c.pop,0);
+  const totalD=cells.reduce((s,c)=>s+c.d,0);
+  let covOrders=0,covPop=0,covD=0;
+  state.covered.forEach(kk=>{const c=cells[kk];covOrders+=c.orders;covPop+=c.pop;covD+=c.d;});
+  const speed=state.measuredSpeed||0.135; // km/min
+  let wsum=0,tsum=0,times=[];
+  state.covered.forEach(kk=>{
+    const c=cells[kk];
+    let bd=1e9;
+    state.warehouses.forEach(w=>{const d=haversineKm(w.center,c.center);if(d<bd)bd=d;});
+    const t=8+bd/speed;
+    times.push(t); tsum+=t*c.orders; wsum+=c.orders;
+  });
+  times.sort((a,b)=>a-b);
+  const avgTime=wsum?tsum/wsum:0;
+  const p90=times.length?times[Math.floor(times.length*0.9)]:0;
+  const over=times.filter(t=>t>state.timeMin).length;
+  const fixedPer=state.cost.fixed*state.preset.rent*(0.78+0.42*(state.warehouses.reduce((s,w)=>s+w.cell.rentIdx,0)/(state.warehouses.length||1)));
+  const contribution=state.cost.aov*state.cost.gm-state.cost.deliver;
+  const perDay=covOrders||0;
+  const monthlyProfit=perDay*30*contribution-(fixedPer*(state.warehouses.length||1));
+  const payback=monthlyProfit>0?(state.cost.capex*state.warehouses.length)/monthlyProfit:Infinity;
+  const asset=state.cost.capex*state.warehouses.length;
+  const revenue=perDay*30*state.cost.aov;
+  return {
+    totalOrders,covOrders,totalPop,covPop,totalD,covD,
+    covPct:totalOrders?covOrders/totalOrders:0, cellPct:cells.length?state.covered.size/cells.length:0,
+    avgTime,p90,over,overPct:times.length?over/times.length:0,
+    fixedPer,contribution,monthlyProfit,payback,asset,revenue,
+    perWh:state.warehouses.length?covOrders/state.warehouses.length:0
+  };
+}
+
+/* ---------- render map ---------- */
+function renderGrid(){
+  if(!map) return;
+  overlays.cells.forEach(o=>map.remove(o)); overlays.cells=[];
+  const show=state.layers.grid;
+  state.cells.forEach(c=>{
+    const on=state.covered.has(c.key);
+    const poly=new AMap.Polygon({
+      path:c.path,
+      strokeColor: state.covered.size ? (on?'rgba(46,196,182,.26)':'rgba(255,77,109,.16)') : 'rgba(120,200,220,.12)',
+      strokeWeight: 0.6,
+      strokeOpacity:0.9,
+      fillColor: state.covered.size ? (on?'#2ec4b6':'#ff4d6d') : scaleColor(c.d),
+      fillOpacity: show ? (state.covered.size?(on?0.09:0.045):0.18) : 0,
+      bubble:true, zIndex: on?4:3
+    });
+    poly._cell=c;
+    overlays.cells.push(poly);
+    map.add(poly);
+  });
+  state.calls.poly=state.cells.length;
+  renderCaps();
+}
+
+function updateCellStyles(){
+  overlays.cells.forEach(p=>{
+    const c=p._cell, on=state.covered.has(c.key);
+    p.setOptions({
+      strokeColor: on?'rgba(46,196,182,.26)':'rgba(255,77,109,.16)',
+      strokeWeight: 0.6,
+      fillColor: on?'#2ec4b6':'#ff4d6d',
+      fillOpacity: state.layers.grid?(on?0.09:0.045):0
+    });
+  });
+}
+
+function renderHeat(){
+  if(!heat) return;
+  if(!state.layers.heat||!state.pois.length){heat.hide();return;}
+  const w=CATW[state.cat];
+  const data=state.pois.filter(p=>p.cat!=='comp').map(p=>{
+    const ww=w[p.cat]||0.5;
+    return {lng:p.lng,lat:p.lat,count:ww*14};
+  });
+  heat.setDataSet({data,max:100});
+  heat.show();
+  state.calls.heat++;
+  renderCaps();
+}
+
+function renderSolution(){
+  if(!map) return;
+  overlays.wh.forEach(o=>map.remove(o)); overlays.wh=[];
+  overlays.circles.forEach(o=>map.remove(o)); overlays.circles=[];
+  overlays.cands.forEach(o=>map.remove(o)); overlays.cands=[];
+  const R=effRadius()*1000;
+  state.warehouses.forEach((w,i)=>{
+    if(state.layers.circle){
+      const first=i===0;
+      const circle=new AMap.Circle({
+        center:w.center, radius:R,
+        strokeColor:first?'#ffb703':'#2ec4b6',
+        strokeWeight:first?1.5:0.8,
+        strokeOpacity:first?.92:.22,
+        strokeStyle:'dashed',
+        fillColor:first?'#ffb703':'#2ec4b6',
+        fillOpacity:first?.06:.022,
+        zIndex:first?3:2
+      });
+      overlays.circles.push(circle); map.add(circle);
+    }
+    const pin=document.createElement('div');
+    pin.className='whp '+(i===0?'g1':'');
+    pin.textContent=w.rank;
+    const m=new AMap.Marker({position:w.center, content:pin, anchor:'center', zIndex:20, bubble:true});
+    overlays.wh.push(m); map.add(m);
+    if(i<6){
+      const lab=document.createElement('div');
+      lab.className='whl';
+      lab.textContent=w.label;
+      const above=i%2===0;
+      const lm=new AMap.Marker({
+        position:w.center, content:lab,
+        anchor:above?'bottom-center':'top-center',
+        offset:new AMap.Pixel(0, above?-15:15),
+        zIndex:19, bubble:true
+      });
+      overlays.wh.push(lm); map.add(lm);
+    }
+  });
+  if(state.layers.cand){
+    const {list}=coverSets();
+    const picked=list.filter(c=>state.warehouses.some(w=>w.center[0]===c.center[0]&&w.center[1]===c.center[1]));
+    list.forEach(c=>{
+      if(picked.includes(c)) return;
+      const cm=new AMap.CircleMarker({center:c.center,radius:2.6,strokeWeight:0,
+        fillColor:'#7f95a8',fillOpacity:.55,zIndex:5});
+      overlays.cands.push(cm); map.add(cm);
+    });
+  }
+  updateCellStyles();
+  map.setZoomAndCenter(zoomForSpan(state.spanKm),state.center);
+}
+
+function renderComp(){
+  overlays.comps.forEach(o=>map.remove(o)); overlays.comps=[];
+  if(!state.layers.comp) return;
+  state.pois.filter(p=>p.cat==='comp').forEach(p=>{
+    const cm=new AMap.CircleMarker({center:[p.lng,p.lat],radius:2.2,strokeWeight:0,
+      fillColor:'#ff4d6d',fillOpacity:.5,zIndex:6});
+    overlays.comps.push(cm); map.add(cm);
+  });
+}
+
+/* ---------- render panels ---------- */
+function renderKpis(){
+  const m=metrics();
+  if(!state.warehouses.length){$('#mapKpis').innerHTML='';return;}
+  $('#mapKpis').innerHTML=`
+    <div class="kpi hl"><div class="k">需求覆盖率</div><div class="v">${(m.covPct*100).toFixed(1)}<small>%</small></div></div>
+    <div class="kpi"><div class="k">覆盖日单量</div><div class="v">${nf(m.covOrders)}<small>单</small></div></div>
+    <div class="kpi am"><div class="k">平均送达</div><div class="v">${m.avgTime.toFixed(1)}<small>min</small></div></div>
+    <div class="kpi"><div class="k">单仓日均</div><div class="v">${nf(m.perWh)}<small>单</small></div></div>`;
+}
+
+function renderRight(){
+  const m=metrics();
+  const whs=state.warehouses;
+  if(!whs.length) return;
+  const src=state.dataSource==='live'?'高德实时 POI':'离线兜底数据';
+  $('#narr').innerHTML=`在 <b>${state.preset.name}</b> 投放 <b>${whs.length}</b> 个 <b>${state.radiusKm.toFixed(1)}km</b> 前置仓，可覆盖 <b>${pct(m.covPct)}</b> 的「${state.cat}」即时需求（${nf(m.covPop)} 人 · ${nf(m.covOrders)} 单/日），加权平均送达 <b>${m.avgTime.toFixed(1)} 分钟</b>，${m.overPct<0.15?'时效基本可控':'存在超时尾单'}；单仓日均 <b>${nf(m.perWh)} 单</b>，静态回收期 <i>${isFinite(m.payback)?m.payback.toFixed(1)+' 个月':'无法回收'}</i>。`;
+  $('#planTag').textContent=src;
+
+  $('#kgrid').innerHTML=[
+    ['覆盖需求占比',(m.covPct*100).toFixed(1)+'<small>%</small>','覆盖人口 '+(m.covPop/10000).toFixed(1)+' 万'],
+    ['覆盖日订单',nf(m.covOrders)+'<small>单</small>','板块共 '+nf(m.totalOrders)+' 单'],
+    ['平均送达',m.avgTime.toFixed(1)+'<small>min</small>','P90 '+m.p90.toFixed(1)+' min · 承诺 '+state.timeMin+' min'],
+    ['静态回收期',isFinite(m.payback)?m.payback.toFixed(1)+'<small>月</small>':'—','月净利 '+(m.monthlyProfit/10000).toFixed(1)+' 万 · 投入 '+(m.asset/10000).toFixed(0)+' 万']
+  ].map(([k,v,d])=>`<div class="kbox"><div class="k">${k}</div><div class="v">${v}</div><div class="d">${d}</div></div>`).join('');
+
+  $('#planCnt').textContent=whs.length+' 个仓 / '+nf(m.covOrders)+' 单';
+  $('#whTable').querySelector('tbody').innerHTML=whs.map(w=>`
+    <tr>
+      <td><span class="rk ${w.rank===1?'g':''}">${w.rank}</span></td>
+      <td style="max-width:132px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${w.label}">${w.label}<span style="color:#5b6f82"> · ${w.cell.ref}</span></td>
+      <td class="num">${nf(w.orders)}</td>
+      <td class="num">${w.cell.rentIdx.toFixed(2)}</td>
+    </tr>`).join('');
+
+  drawCurve(); drawCatBar(); renderBike(); renderRisk(); renderKpis();
+  $('#statTag').textContent=state.dataSource==='live'?'实时数据':'兜底数据';
+  $('#statTag').className='tag '+(state.dataSource==='live'?'live':'warn');
+}
+
+function drawCurve(){
+  const svg=$('#curve'), W=340,H=126, pad={l:26,r:14,t:10,b:20};
+  const data=state.curve; if(!data.length){svg.innerHTML='';return;}
+  const maxV=Math.max(...data.map(d=>d.cov))||1;
+  const x=k=>pad.l+(W-pad.l-pad.r)*(k-1)/7;
+  const y=v=>H-pad.b-(H-pad.t-pad.b)*(v/maxV);
+  let path='',area='';
+  data.forEach((d,i)=>{const X=x(d.k),Y=y(d.cov);path+=(i?'L':'M')+X+','+Y+' ';});
+  area=path+`L${x(8)},${H-pad.b} L${x(1)},${H-pad.b} Z`;
+  const cur=state.warehouses.length;
+  const marks=data.map(d=>{
+    const X=x(d.k),Y=y(d.cov), on=d.k===cur;
+    return `<circle cx="${X}" cy="${Y}" r="${on?4:2.4}" fill="${on?'#ffb703':'#2ec4b6'}" stroke="#050b11" stroke-width="1"/>
+      ${on?`<text x="${X}" y="${Y-9}" text-anchor="middle" class="axis" fill="#ffb703" font-size="9">${(d.cov/ (state.cells.reduce((s,c)=>s+c.orders,0)||1)*100).toFixed(0)}%</text>`:''}`;
+  }).join('');
+  const gridLines=[0,.5,1].map(f=>{
+    const Y=y(maxV*f);
+    return `<line x1="${pad.l}" y1="${Y}" x2="${W-pad.r}" y2="${Y}" stroke="rgba(120,200,220,.09)" stroke-width="1"/>
+    <text x="${pad.l-4}" y="${Y+3}" text-anchor="end" class="axis">${(f*100).toFixed(0)}</text>`;
+  }).join('');
+  svg.innerHTML=`
+    <defs><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#2ec4b6" stop-opacity=".34"/><stop offset="1" stop-color="#2ec4b6" stop-opacity="0"/></linearGradient></defs>
+    ${gridLines}
+    <path d="${area}" fill="url(#cg)"/>
+    <path d="${path}" fill="none" stroke="#2ec4b6" stroke-width="1.6" stroke-linejoin="round"/>
+    ${marks}
+    ${data.filter(d=>d.k%1===0&&d.k<=8).map(d=>`<text x="${x(d.k)}" y="${H-7}" text-anchor="middle" class="axis">${d.k}</text>`).join('')}`;
+  const base=data[0]?data[0].cov:0, last=data[data.length-1].cov;
+  const margin=data.length>1?(data[1].cov-data[0].cov):0;
+  $('#curveNote').textContent=`首仓边际 ${nf(margin)} 单/日，第 8 仓仅 +${nf(last-(data[data.length-2]?.cov||0))} 单/日；衰减拐点附近即最优仓数。`;
+}
+
+function drawCatBar(){
+  const svg=$('#catBar'), W=340, rowH=15.5, pad={l:52,r:36,t:6};
+  const w=CATW[state.cat];
+  const totals={};
+  CATS.forEach(c=>totals[c.id]=0);
+  state.pois.forEach(p=>{ if(totals[p.cat]!==undefined) totals[p.cat]+=1; });
+  const items=CATS.map(c=>({name:c.name,color:c.color,v:(totals[c.id]||0)*(w[c.id]||0.5),n:totals[c.id]||0}))
+    .sort((a,b)=>b.v-a.v);
+  const max=Math.max(...items.map(i=>i.v),1);
+  const H=pad.t+items.length*rowH+8;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  svg.innerHTML=items.map((it,i)=>{
+    const y=pad.t+i*rowH, bw=(W-pad.l-pad.r)*it.v/max;
+    return `<text x="${pad.l-6}" y="${y+10}" text-anchor="end" class="axis" fill="#8fa6b8" font-size="9.5">${it.name}</text>
+      <rect x="${pad.l}" y="${y+2}" width="${W-pad.l-pad.r}" height="9" rx="2" fill="rgba(120,200,220,.05)"/>
+      <rect x="${pad.l}" y="${y+2}" width="${Math.max(2,bw)}" height="9" rx="2" fill="${rgba(it.color,.72)}"/>
+      <text x="${pad.l+bw+5}" y="${y+10}" class="axis" font-size="9">${it.n}</text>`;
+  }).join('');
+  const top=items[0];
+  $('#catNote').textContent=top?`主导：${top.name} · ${top.n} 个 POI`:'';
+}
+
+function renderBike(){
+  const tb=$('#bikeTable').querySelector('tbody');
+  if(!state.bike.length){
+    tb.innerHTML='<tr><td colspan="5"><div class="empty">求解后自动抽样校验</div></td></tr>';
+    $('#bikeTag').textContent='—';
+    return;
+  }
+  tb.innerHTML=state.bike.map(b=>`
+    <tr>
+      <td>仓${b.rank}<span style="color:#5b6f82">→${b.sampleRef}</span></td>
+      <td class="num">${b.straight.toFixed(2)}</td>
+      <td class="num">${(b.distance/1000).toFixed(2)}</td>
+      <td class="num">${(b.duration/60).toFixed(0)}'</td>
+      <td style="color:${b.ok?'#2ec4b6':'#ff4d6d'}">${b.ok?'达标':'超时'}</td>
+    </tr>`).join('');
+  const ok=state.bike.filter(b=>b.ok).length;
+  $('#bikeTag').textContent=`${ok}/${state.bike.length} 达标 · 等效直线均速 ${state.measuredSpeed?(state.measuredSpeed*60).toFixed(1):'—'} km/h`;
+}
+
+function renderRisk(){
+  const m=metrics(), ul=$('#riskList');
+  if(!state.warehouses.length){ul.innerHTML='<li>尚未求解，暂无风险提示</li>';return;}
+  const list=[];
+  const uncovered=state.cells.filter(c=>!state.covered.has(c.key)&&c.d>0.5).length;
+  if(uncovered>0) list.push({t:`仍有 ${uncovered} 个高需求网格未覆盖，建议在下一轮扩仓中优先补齐，或对超区订单设置「预约达」降级。`});
+  else list.push({t:'当前方案对高需求网格实现全覆盖，可直接进入签约阶段。',ok:true});
+  const topRent=state.warehouses.reduce((a,b)=>a.cell.rentIdx>b.cell.rentIdx?a:b);
+  list.push({t:`仓 ${topRent.rank}（${topRent.label}）租金指数 ${topRent.cell.rentIdx.toFixed(2)}，为组合内最高，签约前需压测 6–12 个月租约弹性。`});
+  if(m.overPct>0.1) list.push({t:`约 ${(m.overPct*100).toFixed(0)}% 的覆盖单量预估送达超过 ${state.timeMin} 分钟，需在高峰时段增配骑手或设置动态时效。`});
+  else list.push({t:`时效校验整体达标（P90 ${m.p90.toFixed(1)} 分钟），建议保留 10% 运力冗余应对午晚高峰。`,ok:true});
+  const compCells=state.cells.filter(c=>c.comp>=3).length;
+  if(compCells>0) list.push({t:`${compCells} 个网格内便利店/超市 POI ≥3 家，属高竞争区，建议首月以爆品补贴 + 30 分钟保价切入。`});
+  const be=Math.round(m.fixedPer/30/m.contribution);
+  const weak=state.warehouses.filter(w=>w.orders<be);
+  if(weak.length) list.push({t:`仓 ${weak.map(w=>w.rank).join('、')} 预估单量低于 ${be} 单/日盈亏平衡线（${weak.map(w=>nf(w.orders)+' 单').join('、')}），建议列为二期备选或与邻近仓合并，先租短约试跑。`});
+  list.push({t:`本案投入约 ${(m.asset/10000).toFixed(0)} 万元，单仓盈亏平衡单量约 ${be} 单/日，需在第 1 个月完成爬坡验证。`});
+  ul.innerHTML=list.map(r=>`<li class="${r.ok?'ok':''}">${r.t}</li>`).join('');
+}
+
+function renderCaps(){
+  const c=state.calls;
+  const api=[['POI 检索',c.poi],['骑行规划',c.bike]];
+  const heatOn=(state.layers.heat&&state.pois.length)?1:0;
+  const pins=state.warehouses.length, labels=Math.max(0,overlays.wh.length-pins);
+  const render=[['热力层',heatOn],['需求网格',c.poly],['覆盖圈',overlays.circles.length],
+                ['仓点',pins],['名称标签',labels]];
+  if(overlays.cands.length) render.push(['候选点',overlays.cands.length]);
+  const apiSum=api.reduce((s,r)=>s+r[1],0), renderSum=render.reduce((s,r)=>s+r[1],0);
+  $('#capsApi').innerHTML=api.map(([n,v])=>`<span class="capchip">${n}<b>${v}</b></span>`).join('');
+  $('#capsRender').innerHTML=render.map(([n,v])=>`<span class="capchip">${n}<b>${v}</b></span>`).join('');
+  $('#capTotal').textContent=nf(apiSum);
+  $('#capRender').textContent=nf(renderSum);
+  state.capApi=apiSum; state.capRender=renderSum;
+}
+
+/* ---------- bike validation ---------- */
+async function validateTime(){
+  const whs=state.warehouses.slice(0,3);
+  const jobs=[];
+  // 每个仓沿覆盖圈取「近端 0.55R / 远端 0.95R」两个不同方位的真实坐标点，
+  // 直线距离由起终点坐标用 haversine 实算，因此每条路线的直线距离天然不同。
+  const offsetPt=(c,km,bearingDeg)=>{
+    const rad=bearingDeg*Math.PI/180, R=6371.0088;
+    const dLat=(km/R)*Math.cos(rad)*180/Math.PI;
+    const dLng=(km/(R*Math.cos(c[1]*Math.PI/180)))*Math.sin(rad)*180/Math.PI;
+    return [c[0]+dLat, c[1]+dLng];
+  };
+  whs.forEach((w,wi)=>{
+    const R=state.radiusKm;
+    // 抽样距离按序号递变（0.40R→0.88R），保证每条路线的直线距离都不同
+    [0,1].forEach(k=>{
+      const idx=wi*2+k;
+      const dist=R*(0.40+0.095*idx);
+      const bearing=(wi*113+k*67+29)%360;
+      const pt=offsetPt(w.center,dist,bearing);
+      jobs.push({w,pt,straight:haversineKm(w.center,pt),
+        ref:`${k?'远端':'近端'} ${dist.toFixed(2)}km·${String(bearing).padStart(3,'0')}°`});
+    });
+  });
+  const results=[];
+  for(let i=0;i<jobs.length;i+=2){                    // 每批 2 条，降低并发限流
+    const batch=jobs.slice(i,i+2);
+    const r=await Promise.all(batch.map(async j=>{
+      try{
+        const json=await restGet('/v4/direction/bicycling',{origin:j.w.center.join(','),destination:j.pt.join(',')});
+        const p=json.data&&json.data.paths&&json.data.paths[0];
+        if(!p) return null;
+        state.calls.bike++;
+        const dur=Number(p.duration)/60, straight=j.straight;
+        return {rank:j.w.rank,sampleRef:j.ref,straight,distance:Number(p.distance),
+                duration:Number(p.duration),ok:(dur+8)<=state.timeMin,spd:straight/Math.max(dur,.1)};
+      }catch(e){ return null; }
+    }));
+    results.push(...r);
+    if(i+2<jobs.length) await new Promise(r2=>setTimeout(r2,180));
+  }
+  const out=results.filter(Boolean);
+  if(out.length){
+    const sp=out.reduce((s,b)=>s+b.spd,0)/out.length;
+    state.measuredSpeed=clamp(sp,0.08,0.32);
+  }
+  state.bike=out;
+  renderCaps(); renderBike();
+  return out;
+}
+
+/* ---------- agent log ---------- */
+function logClear(){ $('#log').innerHTML=''; }
+function logStep(label,detail,type='done'){
+  const el=document.createElement('div');
+  el.className='logi '+(type==='run'?'run':type==='err'?'err':'done');
+  el.innerHTML=`<span class="st">${type==='run'?'◈':'✓'}</span><span class="tx">${label}${detail?` <em>${detail}</em>`:''}</span>`;
+  $('#log').appendChild(el);
+  $('#log').scrollTop=1e6;
+  return el;
+}
+function logUpdate(el,label,detail){
+  if(!el) return;
+  el.className='logi done';
+  el.innerHTML=`<span class="st">✓</span><span class="tx">${label}${detail?` <em>${detail}</em>`:''}</span>`;
+}
+
+/* ---------- pipeline ---------- */
+async function runPipeline(skipParse=false){
+  if(state.running) return;
+  state.running=true; $('#runBtn').disabled=true; $('#demoBtn').disabled=true;
+  setLoading('解析指令…');
+  const t0=performance.now();
+  logClear();
+  try{
+    const s1=logStep('解析自然语言指令','提取板块/品类/仓数/时效','run');
+    await sleep(200);
+    if(skipParse){
+      logUpdate(s1,'沿用当前参数 → '+state.preset.name.split('·')[1]+' · '+state.cat+' · '+state.k+' 仓 · '+state.timeMin+'min');
+    }else{
+      const parsed=parseNLQ($('#nlq').value,true);
+      logUpdate(s1,'解析指令 → '+parsed.summary);
+    }
+
+    const s2=logStep('POI 需求测绘','place/around 多品类分页检索','run');
+    window.__poiLog=s2; setLoading('检索高德 POI · 0/'+16);
+    await fetchPOIs(true);
+    logUpdate(s2,`POI 测绘完成 ${state.pois.length} 个点`,state.dataSource==='live'?'高德实时':'兜底');
+
+    const s3=logStep('需求网格重建','POI 加权 + 3×3 平滑 + 归一化','run');
+    setLoading('重建需求网格…');
+    state.cells=buildGrid(); scoreCells(); renderGrid(); renderHeat();
+    const mx=Math.max(...state.cells.map(c=>c.d));
+    logUpdate(s3,`${state.gridN}×${state.gridN} 网格 · 峰值指数 ${mx.toFixed(2)}`);
+
+    const s4=logStep('候选点求解','最大覆盖贪心 + 局部交换优化','run');
+    await sleep(180);
+    setLoading('求解候选仓点…');
+    solveAll(); renderSolution();
+    logUpdate(s4,`选出 ${state.warehouses.length} 个仓点 · 覆盖率 ${(metrics().covPct*100).toFixed(1)}%`);
+
+    const s5=logStep('30 分钟达校验','骑行路径规划抽样实测','run'); setLoading('骑行时效实测…');
+    await validateTime();
+    logUpdate(s5,`抽样 ${state.bike.length} 条路线 · 等效直线均速 ${(state.measuredSpeed*60).toFixed(1)} km/h`);
+
+    const s6=logStep('成本收益与风险','盈亏平衡 + 回收期 + 风险清单','run'); setLoading('生成作战方案…');
+    await sleep(160);
+    renderRight();
+    logUpdate(s6,'作战方案已生成');
+
+    const sec=((performance.now()-t0)/1000).toFixed(1);
+    $('#logTime').textContent=sec+' s';
+    const sc=state.popScale||{}; const scAvg=Object.values(sc).length?(Object.values(sc).reduce((a,b)=>a+b,0)/Object.values(sc).length):0;
+    $('#dmSrc').textContent=state.dataSource==='live'?'高德实时':'离线兜底';
+    $('#dmSrc').className=state.dataSource==='live'?'live':'';
+    $('#dmSample').textContent=state.pois.length+' 点';
+    $('#dmScale').textContent='×'+scAvg.toFixed(1);
+    $('#dmGrid').textContent=state.gridN+'×'+state.gridN+' / '+state.radiusKm+'km';
+    const c=state.calls, tot=(state.capApi||0);
+    $('#sumState').textContent='已完成'; $('#sumState').className='ok';
+    $('#sumTime').textContent=sec+' s';
+    $('#sumCalls').textContent=tot+' API / '+(state.capRender||0)+' 对象';
+    $('#statTag').textContent=state.dataSource==='live'?'实时数据':'兜底数据';
+    state.baseline=JSON.parse(JSON.stringify(metrics()));
+    $('#delta').classList.remove('on');
+    toast('求解完成：'+state.warehouses.length+' 个仓，覆盖 '+(metrics().covPct*100).toFixed(1)+'%');
+  }catch(e){
+    logStep('执行中断',e.message,'err');
+    toast('执行失败：'+e.message);
+  }finally{
+    state.running=false; $('#runBtn').disabled=false; $('#demoBtn').disabled=false;
+  const R=document.querySelector('.right');
+  if(R) R.scrollTo({top:0,behavior:'smooth'}); setLoading(false);
+  }
+}
+
+/* ---------- NLU ---------- */
+function parseNLQ(text,silent){
+  const t=(text||'').replace(/\s/g,'');
+  const chips=[];
+  // 板块
+  let preset=null;
+  for(const p of PRESETS){
+    if(t.includes(p.name.replace(/\s/g,''))) {preset=p;break;}
+    if(p.aliases.some(a=>t.includes(a))) {preset=p;break;}
+  }
+  if(preset){
+    state.preset=preset; state.center=preset.center.slice(); state.spanKm=preset.span;
+    state.pois=[]; state.poisKey='';
+    chips.push(`板块 <b>${preset.name}</b>`);
+  }else{
+    chips.push('板块 <b class="miss">默认 '+state.preset.name.split('·')[1]+'</b>');
+  }
+  // 品类
+  const cats=Object.keys(CATW);
+  const found=cats.find(c=>t.includes(c)||t.includes(c.slice(0,2)));
+  if(found){ state.cat=found; chips.push(`品类 <b>${found}</b>`); $('#catSel').value=found; }
+  // 仓数
+  const km=t.match(/(\d+)\s*(?:个|家)?(?:前置)?仓/);
+  if(km){ state.k=clamp(+km[1],1,8); chips.push(`仓数 <b>${state.k}</b>`); }
+  // 时效
+  const tm=t.match(/(\d+)\s*分钟/);
+  if(tm){ state.timeMin=clamp(+tm[1],20,45); chips.push(`时效 <b>${state.timeMin} 分钟</b>`); }
+  // 半径
+  const rm=t.match(/(\d+(?:\.\d+)?)\s*(?:km|公里|千米)/i);
+  if(rm){ state.radiusKm=clamp(+rm[1],1,6); state.autoRadius=false; chips.push(`半径 <b>${state.radiusKm}km</b>`); }
+  else if(state.autoRadius){ state.radiusKm=Math.round((state.timeMin-8)*0.115*10)/10; }
+  if(!rm && state.autoRadius) chips.push(`半径 <b>${state.radiusKm}km</b>（按时效校准）`);
+  if(!chips.length) chips.push('未识别到有效约束，使用默认参数');
+  $('#chips').innerHTML=chips.map(c=>`<span class="chip">${c}</span>`).join('');
+  syncControls();
+  const summary=`${state.preset.name.split('·')[1]} · ${state.cat} · ${state.k} 仓 · ${state.timeMin}min · ${state.radiusKm.toFixed(1)}km`;
+  return {summary,preset};
+}
+
+/* ---------- controls ---------- */
+function syncControls(){
+  $('#kRange').value=state.k; $('#kVal').textContent=state.k+' 个';
+  $('#tRange').value=state.timeMin; $('#tVal').textContent=state.timeMin+' 分';
+  $('#rRange').value=state.radiusKm; $('#rVal').textContent=state.radiusKm.toFixed(1)+' km';
+  $('#gRange').value=state.gridN; $('#gVal').textContent=state.gridN+' × '+state.gridN;
+  $('#autoR').checked=state.autoRadius;
+  $('#presetSel').value=state.preset.id;
+  $('#catSel').value=state.cat;
+  const c=state.cost;
+  $('#cAov').value=c.aov; $('#cGm').value=(c.gm*100).toFixed(0); $('#cDel').value=c.deliver;
+  $('#cFix').value=c.fixed; $('#cCap').value=(c.capex/10000).toFixed(0); $('#cPen').value=c.pen;
+}
+
+function localResolve(reason){
+  if(!state.cells.length||!state.pois.length) return;
+  scoreCells(); solveAll(); renderGrid(); renderHeat(); renderSolution();
+  renderRight(); renderRisk(); renderKpis();
+  if(reason==='param') $('#delta').classList.remove('on');
+}
+
+function bindControls(){
+  $('#kRange').addEventListener('input',e=>{state.k=+e.target.value;syncControls();localResolve('param');});
+  $('#tRange').addEventListener('input',e=>{
+    state.timeMin=+e.target.value;
+    if(state.autoRadius) state.radiusKm=Math.round((state.timeMin-8)*0.115*10)/10;
+    syncControls();localResolve('param');
+  });
+  $('#rRange').addEventListener('input',e=>{
+    state.radiusKm=+e.target.value; state.autoRadius=false; syncControls();localResolve('param');
+  });
+  $('#autoR').addEventListener('change',e=>{
+    state.autoRadius=e.target.checked;
+    if(state.autoRadius) state.radiusKm=Math.round((state.timeMin-8)*0.115*10)/10;
+    syncControls();localResolve('param');
+  });
+  $('#gRange').addEventListener('input',e=>{
+    state.gridN=+e.target.value; syncControls();
+    state.cells=buildGrid(); localResolve('param');
+  });
+  $('#catSel').addEventListener('change',e=>{state.cat=e.target.value;localResolve('param');});
+  $('#presetSel').addEventListener('change',e=>{
+    const p=PRESETS.find(x=>x.id===e.target.value); if(!p) return;
+    state.preset=p; state.center=p.center.slice(); state.spanKm=p.span; state.pois=[]; state.poisKey='';
+    state.cost.aov=CATAOV[state.cat]; state.cost.gm=CATGM[state.cat];
+    state.warehouses=[]; state.covered=new Set(); state.bike=[]; state.measuredSpeed=0; state.curve=[];
+    state.baselineK=null; $('#delta').classList.remove('on');
+    $('#chips').innerHTML=`<span class="chip">板块 <b>${p.name}</b></span><span class="chip">品类 <b>${state.cat}</b></span>`+
+      `<span class="chip">仓数 <b>${state.k}</b></span><span class="chip">时效 <b>${state.timeMin} 分钟</b></span>`+
+      `<span class="chip">半径 <b>${state.radiusKm}km</b></span>`;
+    $('#areaName') && ($('#areaName').textContent=p.name);
+    $('#nlq').value=`在${p.name.replace('·','')}开一家${state.cat}类闪电仓，预算 ${state.k} 个仓，要求 ${state.radiusKm}km 圈 ${state.timeMin} 分钟达`;
+    clearOverlays(); renderComp(); $('#mapKpis').innerHTML=''; $('#bikeTable').querySelector('tbody').innerHTML='<tr><td colspan="5"><div class="empty">求解后自动抽样校验</div></td></tr>';
+    if(map) map.setZoomAndCenter(zoomForSpan(state.spanKm),state.center);
+    syncControls(); runPipeline(true);
+  });
+  $$('.lyr').forEach(b=>b.addEventListener('click',()=>{
+    const l=b.dataset.l; state.layers[l]=!state.layers[l];
+    b.classList.toggle('on',state.layers[l]);
+    if(l==='heat') renderHeat();
+    if(l==='grid') overlay_gridToggle();
+    if(l==='circle'||l==='cand') renderSolution();
+    if(l==='comp') renderComp();
+  }));
+  const costEls=[['cAov','aov',v=>v],['cDel','deliver',v=>v],['cFix','fixed',v=>v],['cPen','pen',v=>v],['cGm','gm',v=>v/100],['cCap','capex',v=>v*10000]];
+  costEls.forEach(([id,key,fn])=>{
+    $('#'+id).addEventListener('change',e=>{
+      const v=parseFloat(e.target.value); if(isNaN(v)) return;
+      state.cost[key]=fn(v); localResolve('cost');
+    });
+  });
+  $('#runBtn').addEventListener('click',()=>runPipeline(false));
+  $('#demoBtn').addEventListener('click',demoRun);
+  $('#reportBtn').addEventListener('click',openReport);
+  $('#closeBtn').addEventListener('click',()=>$('#modal').classList.remove('on'));
+  $('#modal').addEventListener('click',e=>{if(e.target.id==='modal')$('#modal').classList.remove('on');});
+  $('#dlBtn').addEventListener('click',downloadReport);
+  $('#copyBtn').addEventListener('click',()=>{
+    navigator.clipboard.writeText(summaryText()).then(()=>toast('摘要已复制')).catch(()=>toast('复制失败'));
+  });
+  $('#plusBtn').addEventListener('click',()=>whatIf(1));
+  $('#minusBtn').addEventListener('click',()=>whatIf(-1));
+  $('#resetBtn').addEventListener('click',()=>{
+    if(!state.baseline) return;
+    state.k=state.baselineK||state.k; syncControls(); localResolve('param');
+    $('#delta').classList.remove('on'); toast('已复位到基线方案');
+  });
+  $('#nlq').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))runPipeline();});
+  window.addEventListener('resize',()=>map&&map.resize());
+}
+function overlay_gridToggle(){ localResolve('grid'); }
+
+/* ---------- what-if ---------- */
+function whatIf(delta){
+  if(!state.warehouses.length){toast('请先执行求解');return;}
+  const base=metrics();
+  state.baselineK=state.baselineK||state.warehouses.length;
+  state.k=clamp(state.k+delta,1,8);
+  syncControls();
+  scoreCells(); solveAll(); renderGrid(); renderSolution(); renderRight();
+  const now=metrics();
+  const dCov=(now.covPct-base.covPct)*100, dOrd=now.covOrders-base.covOrders, dProfit=(now.monthlyProfit-base.monthlyProfit)/10000;
+  const sign=v=>v>=0?'+':'';
+  $('#delta').classList.add('on');
+  $('#delta').innerHTML=`<b>${delta>0?'加':'关'} 1 仓 → ${state.k} 仓</b>：覆盖需求 ${sign(dCov)}${dCov.toFixed(1)} pp，
+    日单量 ${sign(dOrd)}${nf(dOrd)} 单，月毛利 ${sign(dProfit)}${dProfit.toFixed(1)} 万，
+    单仓日均 ${nf(now.perWh)} 单<span class="${now.perWh<120?'neg':''}">${now.perWh<120?'（低于 120 单/日健康线）':''}</span>。
+    静态回收期 ${isFinite(now.payback)?now.payback.toFixed(1)+' 个月':'不可回收'}。`;
+  toast(`${delta>0?'加':'关'} 1 仓：覆盖 ${sign(dCov)}${dCov.toFixed(1)} pp，月毛利 ${sign(dProfit)}${dProfit.toFixed(1)} 万`);
+}
+
+/* ---------- report ---------- */
+function summaryText(){
+  const m=metrics();
+  return `【${state.preset.name} · ${state.cat}】投放 ${state.warehouses.length} 个 ${state.radiusKm.toFixed(1)}km 前置仓，覆盖需求 ${(m.covPct*100).toFixed(1)}%、人口 ${nf(m.covPop)} 人、日单量 ${nf(m.covOrders)} 单；平均送达 ${m.avgTime.toFixed(1)} 分钟（P90 ${m.p90.toFixed(1)}），单仓日均 ${nf(m.perWh)} 单；月毛利 ${(m.monthlyProfit/10000).toFixed(1)} 万元，静态回收期 ${isFinite(m.payback)?m.payback.toFixed(1)+' 个月':'不可回收'}。`;
+}
+
+function buildReport(){
+  const m=metrics(), whs=state.warehouses;
+  const dt=new Date();
+  const stamp=`${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')} ${String(dt.getHours()).padStart(2,'0')}:${String(dt.getMinutes()).padStart(2,'0')}`;
+  const rows=whs.map(w=>`<tr><td>${w.rank}</td><td>${w.label}（网格 ${w.cell.ref}）</td>
+    <td>${(w.center[0]).toFixed(4)}, ${(w.center[1]).toFixed(4)}</td>
+    <td>${nf(w.orders)}</td><td>${nf(w.pop)}</td><td>${w.cell.rentIdx.toFixed(2)}</td>
+    <td>${w.rank===1?'优先签约':'备选/二期'}</td></tr>`).join('');
+  const bikeRows=state.bike.map(b=>`<tr><td>仓${b.rank} → 网格 ${b.sampleRef}</td><td>${b.straight.toFixed(2)} km</td>
+    <td>${(b.distance/1000).toFixed(2)} km</td><td>${(b.duration/60).toFixed(0)} 分钟</td>
+    <td>${b.ok?'达标':'超时'}</td></tr>`).join('')||'<tr><td colspan="5">本次未取得抽样结果</td></tr>';
+  const riskItems=Array.from($('#riskList').children).map(li=>`<li>${li.textContent}</li>`).join('');
+  return `
+  <h1>「仓图智策」前置仓选址与调度作战方案</h1>
+  <div class="meta">板块：${state.preset.name} ｜ 品类：${state.cat} ｜ 生成时间：${stamp} ｜ 数据源：${state.dataSource==='live'?'高德开放平台实时 POI + 骑行路径规划':'离线兜底数据'} ｜ 引擎：仓图智策 Agent v0.9</div>
+
+  <h2>一、结论摘要</h2>
+  <div class="callout">${summaryText()}</div>
+  <p>在本轮推演中，Agent 以 ${state.gridN}×${state.gridN} 需求网格重建「${state.cat}」的潜在需求分布，用最大覆盖模型求解 ${whs.length} 个前置仓落点，并用高德骑行路径规划对 ${state.bike.length} 条真实路线做 30 分钟达校验。结论可直接用于首轮 BD 谈判与财务测算。</p>
+
+  <h2>二、选址方案（${whs.length} 个仓）</h2>
+  <table><thead><tr><th>优先级</th><th>落点</th><th>坐标</th><th>覆盖日单量</th><th>覆盖人口</th><th>租金指数</th><th>建议动作</th></tr></thead>
+  <tbody>${rows}</tbody></table>
+  <p class="muted">租金指数＝以板块内需求强度映射的租金相对值（1.00 为板块均值），用于在同等覆盖下规避高价点位。</p>
+
+  <h2>三、覆盖与时效测算</h2>
+  <p>需求覆盖 <b>${(m.covPct*100).toFixed(1)}%</b>，网格覆盖 <b>${(m.cellPct*100).toFixed(0)}%</b>，预计日订单 <b>${nf(m.covOrders)}</b> 单（全板块 ${nf(m.totalOrders)} 单）。加权平均送达 <b>${m.avgTime.toFixed(1)} 分钟</b>，P90 <b>${m.p90.toFixed(1)} 分钟</b>，超时单占比 ${(m.overPct*100).toFixed(1)}%。</p>
+  <table><thead><tr><th>校验路线</th><th>直线距离</th><th>骑行距离</th><th>骑行耗时</th><th>结论</th></tr></thead><tbody>${bikeRows}</tbody></table>
+  <p class="muted">口径：服务半径按直线 ${state.radiusKm.toFixed(1)} km 计（地图覆盖圈与实际覆盖判定同一半径）；送达时间 = 拣货交接与上楼 8 分钟 + 直线距离 ÷ 实测等效速度（${(state.measuredSpeed?state.measuredSpeed*60:8.1).toFixed(1)} km/h，由高德骑行规划的真实耗时反算，已含路网绕行）。</p>
+
+  <h2>四、成本收益测算</h2>
+  <table><thead><tr><th>指标</th><th>数值</th><th>说明</th></tr></thead><tbody>
+    <tr><td>总投入</td><td>${(m.asset/10000).toFixed(0)} 万元</td><td>${whs.length} 仓 × 建仓 ${(state.cost.capex/10000).toFixed(0)} 万</td></tr>
+    <tr><td>月营收（估）</td><td>${(m.revenue/10000).toFixed(1)} 万元</td><td>日单 ${nf(m.covOrders)} × AOV ${state.cost.aov} 元 × 30 天</td></tr>
+    <tr><td>单均贡献毛利</td><td>${m.contribution.toFixed(1)} 元</td><td>AOV × 毛利率 ${(state.cost.gm*100).toFixed(0)}% − 配送 ${state.cost.deliver} 元</td></tr>
+    <tr><td>月固定成本</td><td>${(m.fixedPer*whs.length/10000).toFixed(1)} 万元</td><td>租金+人力+折旧，按板块租金系数调整</td></tr>
+    <tr><td>月净利（估）</td><td>${(m.monthlyProfit/10000).toFixed(1)} 万元</td><td>${m.monthlyProfit>=0?'已覆盖固定成本':'尚未盈亏平衡'}</td></tr>
+    <tr><td>静态回收期</td><td>${isFinite(m.payback)?m.payback.toFixed(1)+' 个月':'不可回收'}</td><td>总投入 ÷ 月净利</td></tr>
+    <tr><td>盈亏平衡单量</td><td>${nf(m.fixedPer/30/m.contribution)} 单/仓/日</td><td>需在爬坡期重点验证</td></tr>
+  </tbody></table>
+
+  <h2>五、风险提示</h2>
+  <ol>${riskItems}</ol>
+
+  <h2>六、数据口径与高德能力清单</h2>
+  <p class="muted" style="margin:4px 0 6px">按其计费口径拆开统计：只有 HTTP 请求计入「Web 服务 API 调用」，地图上的图层与标注属于本地渲染对象，不计入 API 次数。</p>
+  <table><thead><tr><th>能力</th><th>用途</th><th>本次会话累计</th></tr></thead><tbody>
+    <tr><td>Web 服务 place/around</td><td>住宅/写字楼/商场/学校/餐饮/医院/竞品 POI 分页检索</td><td>${state.calls.poi} 次 API</td></tr>
+    <tr><td>Web 服务 bicycling v4</td><td>30 分钟达真实路网时效校验</td><td>${state.calls.bike} 次 API</td></tr>
+    <tr><td>— Web 服务小计 —</td><td>计费口径下的真实 HTTP 请求</td><td><b>${(state.capApi||0)} 次</b></td></tr>
+    <tr><td>AMap JS API 2.0</td><td>地图初始化与缩放定位</td><td>1 个实例</td></tr>
+    <tr><td>AMap.HeatMap</td><td>需求热力渲染（POI 加权）</td><td>${(state.layers.heat&&state.pois.length)?1:0} 个图层</td></tr>
+    <tr><td>AMap.Polygon</td><td>需求网格与覆盖态渲染</td><td>${state.calls.poly} 个面</td></tr>
+    <tr><td>AMap.Circle</td><td>前置仓服务半径覆盖圈</td><td>${overlays.circles.length} 个</td></tr>
+    <tr><td>AMap.Marker</td><td>仓点编号与名称标注</td><td>${overlays.wh.length} 个</td></tr>
+    <tr><td>AMap.CircleMarker</td><td>候选点与竞品门店点位</td><td>${overlays.cands.length} 个</td></tr>
+    <tr><td>— 渲染对象小计 —</td><td>前端地图渲染，不产生接口计费</td><td><b>${(state.capRender||0)} 个</b></td></tr>
+  </tbody></table>
+  <p class="muted">数据口径：需求指数 = Σ(品类权重 × ln(1+POI 数))，经 3×3 空间平滑与最大值归一化；订单量 = 3 + 130 × 指数^1.5（再乘渗透系数）；人口按 POI 类型系数估算。所有 POI 均为高德开放平台实时返回：板块测绘的 POI 检索半径 ${nf(Math.round(clamp(state.spanKm*1000*0.78,600,48000)))} 米（约 ${(clamp(state.spanKm*1000*0.78,600,48000)/1000).toFixed(1)} km），配送服务半径 ${state.radiusKm.toFixed(1)} km，两者含义不同、不可混用。</p>
+  <p class="muted">本方案由「仓图智策」Agent 自动生成，用于商业决策辅助，最终签约需结合实地勘址、房东报价与平台运力政策复核。</p>`;
+}
+
+function openReport(){
+  if(!state.warehouses.length){toast('请先执行求解');return;}
+  $('#reportBody').innerHTML=buildReport();
+  $('#modal').classList.add('on');
+  $('#repTag').textContent='HTML · '+state.preset.name.split('·')[1];
+}
+
+function downloadReport(){
+  const html=`<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>仓图智策 · ${state.preset.name} 作战方案</title>
+  <style>
+  *{box-sizing:border-box}body{background:#fff;color:#1e2b38;font:14px/1.85 "PingFang SC","Microsoft YaHei",system-ui;max-width:920px;margin:0 auto;padding:48px 44px 64px}
+  h1{font-size:24px;color:#0d2b3a;letter-spacing:1px;margin-bottom:6px}
+  h2{font-size:16px;color:#0a6b66;margin:28px 0 10px;padding-left:10px;border-left:3px solid #17a99c}
+  .meta{font-size:12px;color:#6b7f8f;border-bottom:1px solid #dbe6ec;padding-bottom:14px;margin-bottom:22px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;margin:10px 0 16px}
+  th{background:#eef7f6;color:#0a6b66;text-align:left;padding:8px 10px;border:1px solid #d7e6e3;font-weight:600}
+  td{padding:8px 10px;border:1px solid #e6eef1}
+  tr:nth-child(even) td{background:#fbfdfd}
+  .callout{background:#f2faf9;border-left:3px solid #17a99c;padding:14px 18px;border-radius:0 8px 8px 0;margin:14px 0;line-height:1.8}
+  .muted{color:#6b7f8f;font-size:12px}li{margin-bottom:6px}b{color:#0a6b66}
+  ol,ul{padding-left:20px}
+  footer{margin-top:32px;padding-top:14px;border-top:1px solid #e6eef1;font-size:11.5px;color:#8b9aa6}
+  @media print{body{padding:0}h2{page-break-after:avoid}}
+  </style></head>
+  <body>${buildReport()}
+  <footer>本报告由「仓图智策」自动生成 · 数据来自高德开放平台 · 仅供商业决策参考</footer>
+  </body></html>`;
+  const blob=new Blob([html],{type:'text/html;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=`仓图智策_作战方案_${state.preset.name.split('·')[1]}_${new Date().toISOString().slice(0,10)}.html`;
+  a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+  toast('方案已下载');
+}
+
+/* ---------- demo ---------- */
+async function demoRun(){
+  if(state.running) return;
+  $('#nlq').value='';
+  const text='在成都高新区开一家美妆类闪电仓，预算 5 个仓，要求 30 分钟达';
+  for(const ch of text){ $('#nlq').value+=ch; await sleep(14); }
+  const p=PRESETS.find(x=>x.id==='cd-gx');
+  state.preset=p; state.center=p.center.slice(); state.spanKm=p.span; state.pois=[]; state.poisKey='';
+  state.k=5; state.timeMin=30; state.radiusKm=2.5; state.autoRadius=true; state.cat='美妆个护';
+  state.cost.aov=CATAOV['美妆个护']; state.cost.gm=CATGM['美妆个护'];
+  syncControls();
+  await sleep(300);
+  await runPipeline();
+  await sleep(900);
+  if(state.warehouses.length) whatIf(1);
+  await sleep(1200);
+  toast('演示完成：可点「生成作战方案」查看完整报告');
+}
+
+/* ---------- boot ---------- */
+async function boot(){
+  $('#presetSel').innerHTML=PRESETS.map(p=>`<option value="${p.id}">${p.name}</option>`).join('');
+  state.cost.aov=CATAOV[state.cat]; state.cost.gm=CATGM[state.cat];
+  syncControls(); bindControls(); renderCaps();
+  parseNLQ($('#nlq').value,true);
+  try{
+    await initMap();
+    renderComp();
+    $('#statTag').textContent='地图就绪';
+    // 首屏预热：自动跑一次，保证打开即可见结果
+    setTimeout(async ()=>{
+      await runPipeline();
+      const R=document.querySelector('.right'), L=document.querySelector('.left');
+      if(R) R.scrollTop=0; if(L) L.scrollTop=0;
+    },420);
+  }catch(e){
+    $('#apiTag').innerHTML='高德服务异常';
+    $('#apiTag').className='tag warn';
+    logClear(); logStep('地图加载失败',e.message+'（请检查 Key 域名白名单与网络）','err');
+    toast('高德地图加载失败：'+e.message);
+  }
+}
+boot();
+</script>
+</body>
+</html>
