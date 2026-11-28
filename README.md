@@ -355,16 +355,6 @@ WantedBy=multi-user.target
 | JS API Key | 可见（机制决定） | 高德控制台 **域名白名单** |
 | 安全密钥 | 可见（会以 `jscode` 参数出现） | 独立 Key，**不授予 Web 服务权限** |
 
-### 一个容易踩的坑
-
-如果「安全密钥」和「Web 服务 Key」是同一串字符，那么 JS SDK 发往 `restapi.amap.com/v3/log/init` 的 `jscode=` 参数就等于把 Web Key 公开了，服务端代理形同虚设。
-
-所以必须准备**三个互相独立的 Key**。`server.mjs` 启动时会自检，`/api/health` 的 `webKeyIsolated` 字段会如实回报：
-
-```bash
-curl https://cangtu-zhice.fly.dev/api/health
-# {"ok":true,"mapKey":true,"webKey":true,"webKeyIsolated":true,"uptime":42}
-```
 
 ### 仓库卫生
 
@@ -373,44 +363,11 @@ curl https://cangtu-zhice.fly.dev/api/health
 - `docs/secrets-workflow.yml` 是配套的 GitHub Actions 定义，复制到 `.github/workflows/secrets.yml` 即可在每次 push / PR 自动执行同一检查
 - `Dockerfile` 只 `COPY` 运行所需文件，`.env` 与 `.git` 不进镜像
 
-### 上线前检查清单
 
-- [ ] `npm run check:secrets` 输出 PASS
-- [ ] DevTools → Network 搜 `restapi.amap.com` 应**零业务请求**（都走 `/api/amap`）
-- [ ] 页面源码搜不到 32 位十六进制串
-- [ ] JS Key 已配域名白名单，换域名打开应报 `INVALID_USER_DOMAIN`
-- [ ] 安全密钥 ≠ Web 服务 Key，且安全密钥无 Web 服务权限
-- [ ] `/api/health` 返回 `webKeyIsolated: true`
-- [ ] 旧 Key 已吊销：用旧 Key 请求应返回 `INVALID_USER_KEY`
-- [ ] `/.env`、`/server.mjs` 应返回 403
 
 ---
 
-## 5 分钟演示脚本
 
-完整版（含 15 问 Q&A 与应急预案）见 [docs/答辩讲稿.md](docs/答辩讲稿.md)。
-
-| 时间 | 画面 | 台词要点 |
-|---|---|---|
-| 0:00–0:30 | 首屏（已自动跑完一轮） | 一句话定位：把「该在哪开前置仓」这个百万级决策，做成 20 秒可复算的沙盘 |
-| 0:30–1:10 | 指令框，输入成都高新区美妆 5 仓 30min 达 | Agent 把自然语言拆成四类约束，逐项调用高德能力 |
-| 1:10–2:10 | 地图：热力 + 网格 + 覆盖圈 + 仓点 | 需求测绘口径、覆盖圈为何是 2.5km（30 分钟反推）、1 号仓为何落在银泰·泰悦湾 |
-| 2:10–2:50 | 指标卡 + 仓点表 | 覆盖率约 90%、1,100 单/日、平均 18 分钟、约 12 个月回收；差的那 10% 正是时效约束在起作用 |
-| 2:50–3:30 | What-if「加 1 仓」 | 覆盖只微增、月净利反而下降 → 「第 6 仓不划算」是算出来的 |
-| 3:30–4:10 | 骑行实测表 | 直线 ≠ 骑行；6 条按起终点坐标实算，保留 1 条超时样例解释半径上限 |
-| 4:10–5:00 | 生成作战方案 → 下载 | 六段结构对齐评审目录，可离线分享、可打印成 PDF |
-
----
-
-## 已知限制
-
-1. **指令解析是本地规则引擎**（关键词 + 正则）。已按「解析器 → 工具链」分层，替换为 LLM function-calling 只需改 `parseNLQ()`，下游工具链无需改动。
-2. **人口与订单为模型估算**，不是交易真值。报告中已标注口径；正式决策需接入平台真实订单与房东报价。
-3. **高德个人配额有限**，页面做了并发控制、失败重试与兜底数据。短时间内反复刷新时个别指标会随实时样本小幅变化——这是真实接口特性，不是随机数。
-4. **覆盖判定用直线距离 × 等效速度**，抽样点用骑行规划校验；若要做全量校验，可把 `validateTime()` 扩成对全部覆盖网格调用。
-5. **仅适配桌面宽屏**，移动端未做适配。
-
----
 
 ## 二次开发入口
 
